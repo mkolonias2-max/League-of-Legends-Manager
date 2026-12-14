@@ -59,6 +59,11 @@ jobs:
           set -euo pipefail
           XDG_DATA_HOME="$(mktemp -d)" timeout 120s godot --headless --path . --script tests/smoke_test.gd 2>&1 | tee /tmp/test.log
           if grep -E 'FAIL:|Parse Error|Failed to load script|SCRIPT ERROR' /tmp/test.log; then exit 1; fi
+      - name: Verify management touch targets
+        run: |
+          set -euo pipefail
+          XDG_DATA_HOME="$(mktemp -d)" timeout 60s godot --headless --path . --script tests/atlas_test.gd 2>&1 | tee /tmp/atlas.log
+          if grep -E 'FAIL:|Parse Error|Failed to load script|SCRIPT ERROR' /tmp/atlas.log; then exit 1; fi
       - name: Export Android
         run: |
           mkdir -p build

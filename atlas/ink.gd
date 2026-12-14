@@ -63,12 +63,14 @@ static func strip(parent:Node,x:float,y:float,w:float,h:float,c:Color):
 static func make_theme()->Theme:
 	var t=S.game_theme()
 	for type in ["Button","OptionButton"]:
-		var shape=S.box(Color("#112844"),Color("#7f775d"),2,12,8)
-		shape.skew=Vector2(-3,0)
-		t.set_stylebox("normal",type,shape)
+		t.set_stylebox("normal",type,S.box(Color("#112844"),Color("#b79762"),2,12,8))
 		t.set_stylebox("hover",type,S.box(Color("#1a3a50"),GOLD,2,12,8))
 		t.set_stylebox("pressed",type,S.box(Color("#154956"),BLUE,2,12,8))
 		t.set_stylebox("disabled",type,S.box(Color("#0c1c36"),Color("#2b4357"),2,12,8))
+		# Godot scales skew by the height of the control. Keep the tips within
+		# four pixels of the hit area, including while a menu is open.
+		for state in ["normal","pressed","hover","disabled"]:
+			t.get_stylebox(state,type).skew=Vector2(-.14,0)
 		t.set_color("font_color",type,TEXT)
 		t.set_color("font_focus_color",type,TEXT)
 		t.set_color("font_hover_color",type,LIGHT)
@@ -152,6 +154,6 @@ static func sky(parent:Node,mode:String):
 		S.picture(parent,SEA,506,75,774,436,Color(1,1,1,.115))
 		S.fade(parent,506,70,201,446,INK,Color(INK,0),false)
 		S.fade(parent,489,321,791,192,Color(INK,0),INK)
-	art(parent,SEA,Rect2(0,729,1672,212),0,557,1280,163,Color(1,1,1,.83 if mode=="Saves" else .48))
-	S.fade(parent,0,555,1280,99,INK,Color(INK,0))
+	art(parent,SEA,Rect2(0,804,1672,137),0,615,1280,105,Color(1,1,1,.83 if mode=="Saves" else .48))
+	S.fade(parent,0,613,1280,53,INK,Color(INK,0))
 	if mode in ["Overview","Saves"]: mark(parent,"lights",0,0,1280,554)

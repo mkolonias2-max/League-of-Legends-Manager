@@ -523,14 +523,14 @@ func market(academy:bool):
 
 func training():
 	heading("Training","Choose an attribute to develop each week.")
-	make_body(226,140,1032,563)
-	if not League.data.last_training.is_empty():
-		label_bar("Training report")
-		for report in League.data.last_training:
-			var note=sheet_row(34)
-			A.mark(note,"rule",5,15,29,4,BLUE)
-			A.words(note,report,53,0,940,32,19,BLUE)
-	label_bar("Development")
+	make_body(226,140,1032,563,6)
+	var updates:Array=League.data.last_training
+	for i in range(0,updates.size(),2):
+		var note=sheet_row(39)
+		for j in range(mini(2,updates.size()-i)):
+			var x:=509*j
+			A.mark(note,"rule",x+5,17,29,4,BLUE)
+			A.words(note,updates[i+j],x+50,0,446,38,19,BLUE)
 	for raw in League.team().roster+League.team().bench: player_row(int(raw),"Training")
 
 func action(kind:String,id:int):
@@ -769,6 +769,7 @@ func history():
 		var tint=BLUE if win else RED
 		A.mark(line,"ledger",0,2,1018,90,tint)
 		A.mark(line,"moon",4,16,62,62,tint,0 if win else 3)
+		if win: S.picture(line,S.icon("crown"),19,31,32,32,INK)
 		A.cap(line,"Victory" if win else "Defeat",82,12,126,37,tint,HORIZONTAL_ALIGNMENT_LEFT,24)
 		A.cap(line,"%d min"%int(r.duration),82,47,109,31,MUTED,HORIZONTAL_ALIGNMENT_LEFT,18)
 		A.words(line,str(r.stage),208,14,174,34,19,TEXT)
@@ -796,7 +797,7 @@ func box_score(r:Dictionary):
 		var x:int=25+side*552
 		var team_id:int=int(r.a) if side==0 else int(r.b)
 		var t:Dictionary=League.data.teams[team_id]
-		var tone=BLUE if side==0 else RED
+		var tone=BLUE if int(r.winner)==team_id else RED
 		Crest.place(sheet,t.tag,x,89,61)
 		A.words(sheet,t.name,x+76,86,301,37,23,TEXT)
 		A.cap(sheet,"Victory" if int(r.winner)==team_id else "Defeat",x+76,121,217,27,tone,HORIZONTAL_ALIGNMENT_LEFT,17)
