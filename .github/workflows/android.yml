@@ -64,6 +64,11 @@ jobs:
           set -euo pipefail
           XDG_DATA_HOME="$(mktemp -d)" timeout 60s godot --headless --path . --script tests/atlas_test.gd 2>&1 | tee /tmp/atlas.log
           if grep -E 'FAIL:|Parse Error|Failed to load script|SCRIPT ERROR' /tmp/atlas.log; then exit 1; fi
+      - name: Verify founding, hiring, training and draft takeover
+        run: |
+          set -euo pipefail
+          XDG_DATA_HOME="$(mktemp -d)" timeout 90s godot --headless --path . --script tests/aurora_test.gd 2>&1 | tee /tmp/aurora.log
+          if grep -E 'FAIL:|Parse Error|Failed to load script|SCRIPT ERROR' /tmp/aurora.log; then exit 1; fi
       - name: Export Android
         run: |
           mkdir -p build
@@ -84,6 +89,10 @@ jobs:
           XDG_DATA_HOME="$(mktemp -d)" timeout 180s xvfb-run -a -s "-screen 0 1366x768x24" godot --path . --rendering-method gl_compatibility --audio-driver Dummy --resolution 1280x720 --script tests/gallery.gd 2>&1 | tee /tmp/gallery.log
           if grep -E 'SCRIPT ERROR|Capture failed for' /tmp/gallery.log; then exit 1; fi
           test -s "$GALLERY_DIR/03-Overview.png"
+          test -s "$GALLERY_DIR/Found-club.png"
+          test -s "$GALLERY_DIR/New-team.png"
+          test -s "$GALLERY_DIR/Hired-staff.png"
+          test -s "$GALLERY_DIR/Manual-draft.png"
           test -s "$GALLERY_DIR/07-Dragon.png"
           test -s "$GALLERY_DIR/07-Fight.png"
           test -s "$GALLERY_DIR/09-Smite.png"

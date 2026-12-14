@@ -57,3 +57,15 @@ The management interface is an illuminated night chart. Follow the constellation
 Choose any of the seven symbols around the compass to change the default strategy. The opponent selector can override that choice for one club. Combat, the match interface, simulation and save format retain the Live implementation. The management artwork and its theme live in atlas/.
 
 Live used an ephemeral signing key. Atlas installs separately. To bring a slot across, open it in Live, choose Saves and Export, then use Import on an empty slot in Atlas. Keep Live installed until you've confirmed the imported career.
+
+## Aurora 0.5
+
+New career → Create club lets you enter a team name, a unique tag and one of six regions. The new club joins all 60 existing teams with $4 million, five open positions, no reserves and no employees. Tap a vacancy to filter free agents or use Academy. A gold Sign button fills a vacant starting role. Additional players go to the bench. Only you can hire. A full roster is required before advancing, and staff remain optional.
+
+Each player's weekly training target defaults to Auto, including in older careers. It prioritises skills with room to grow, giving extra weight to role skills. Choose a focus in Training or a player profile to override it until the skill reaches potential. Auto all clears personal overrides. Player growth still depends on age, trainer trait and potential.
+
+Staff lists three applicants per job. Review the fee, weekly pay and effect before confirming. The head coach, analyst and mascot apply match bonuses to a copy of the lineup. The development coach improves training odds. The analyst reveals rival plans, and the scout lets you choose a position to find extra prospects in Academy. Scouting never signs a player. PR adds sponsorship, the assistant GM reduces signing and renewal fees, and the vendor crew earns match-day income. The mascot and wins increase sales. Staff remain employed across seasons until replaced or dismissed.
+
+Watch draft runs ten bans and ten picks, three seconds each at 1×. Take control waits for your choices while opponents continue automatically. Select a role, page through eligible champions, then confirm. Undo my turn rewinds your last action and any later picks or bans. Return to auto resumes automatic choices. Skip to match keeps committed choices, fills the rest and opens the 3D broadcast. Instant result uses the same draft logic. Back to club saves draft progress. Reset unlocks squad and tactics. Once the match starts, the draft is final.
+
+Aurora installs alongside Atlas because the earlier build used a temporary Android signing key. Export each career from the old app and use Import on an empty slot. The live match interface is unchanged.

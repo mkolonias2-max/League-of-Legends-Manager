@@ -31,10 +31,11 @@ func run():
 	manager.start_slot(1)
 	await capture("02-Clubs")
 	manager.create_club()
-	var fields=manager.find_children("*","LineEdit",true,false)
+	var fields=manager.find_children("*","LineEdit",true,false).filter(func(f):return f.placeholder_text in ["Team name","2–4"])
 	fields[0].text="Limassol Comets"
 	fields[1].text="LCM"
 	fields[1].text_changed.emit("LCM")
+	manager.find_children("*","OptionButton",true,false)[-1].selected=2
 	await capture("Found-club")
 	manager.show_page("Choose club")
 	manager.new_game(2)
@@ -75,6 +76,8 @@ func run():
 	state.found_club("Limassol Comets","LCM","LEC",3)
 	manager.show_page("Overview")
 	await capture("New-team")
+	manager.recruit("Free agents",2)
+	await capture("Recruit")
 	for i in [0,1,2,6,7]: state.hire_staff(i,i%3)
 	manager.staff_index=7
 	manager.show_page("Staff")

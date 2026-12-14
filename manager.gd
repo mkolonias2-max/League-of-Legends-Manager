@@ -76,7 +76,10 @@ func show_page(next:String):
 		live.club=self
 		S.pos(self,live,0,0,1280,720)
 		return
-	picks=League.preview_draft()
+	# Only show actual locks. An automatic projection would spoil the live draft.
+	picks=[]
+	if not League.data.pending.is_empty(): picks=League.preview_draft()
+	elif League.busy(): picks=League.draft_board().picks[0]
 	navigation()
 	match page:
 		"Overview": overview()
@@ -516,7 +519,7 @@ func overview():
 	A.cap(self,"Starting five",230,350,137,37,LIGHT,HORIZONTAL_ALIGNMENT_LEFT,20)
 	A.mark(self,"rule",370,366,47,3)
 	var lock:bool=not League.data.pending.is_empty()
-	var pick_note:="Preferred picks" if picks.is_empty() else ("Locked picks" if lock else "Draft forecast")
+	var pick_note:="Preferred picks" if picks.is_empty() else ("Locked picks" if lock else "Draft in progress")
 	if not League.roster_ready(): pick_note="Tap a vacancy"
 	A.cap(self,pick_note,432,351,192,35,BLUE,HORIZONTAL_ALIGNMENT_LEFT,17)
 	var anchors:Array=[]
@@ -535,7 +538,8 @@ func overview():
 		A.mark(b,"flag",66,97,66,23,INK)
 		A.cap(b,League.ROLES[role],66,96,66,25,tint,CENTER,16)
 		A.words(b,p.name,19,119,160,29,24,TEXT,S.BOLD,CENTER)
-		A.words(b,"%s  ·  %s"%[pick,League.Champions.style(role,pick)],14,147,170,24,16,tint,S.BODY,CENTER)
+		var pick_info:="Awaiting pick" if pick=="" else "%s  ·  %s"%[pick,League.Champions.style(role,pick)]
+		A.words(b,pick_info,14,147,170,24,16,tint,S.BODY,CENTER)
 		A.cap(b,"%d OVR"%League.overall(p),23,172,73,28,LIGHT,CENTER,20)
 		A.strip(b,99,178,1,16,Color("#6c6d66"))
 		A.cap(b,"%d POT"%int(p.potential),103,172,73,28,MUTED,CENTER,18)
@@ -583,7 +587,7 @@ func player_row(id:int,mode:String):
 	A.mark(open,"mask",4,7,78,78,color,role)
 	var pick:String=picks[role] if mode=="Starter" and not picks.is_empty() else p.champion
 	A.words(open,p.name,99,9,175,38,23,TEXT)
-	A.words(open,League.ROLES[role]+"  /  "+pick,100,47,181,31,17,color,S.BODY)
+	A.words(open,League.ROLES[role]+"  /  "+("Awaiting pick" if pick=="" else pick),100,47,181,31,17,color,S.BODY)
 	S.picture(open,S.icon("chevron-right"),260,33,20,20,color)
 	for n in range(2):
 		var x:int=283+68*n
@@ -622,6 +626,8 @@ func squad():
 
 func market(academy:bool):
 	heading("Academy intake" if academy else "Free agents")
+	if not League.roster_ready() and not academy:
+		A.cap(self,"Gold fills an open role    /    %d of 5 signed"%League.starters().size(),533,83,475,44,GOLD,RIGHT,19)
 	var options:Array=["All roles"]+League.ROLES
 	A.select(self,options,market_role+1,func(index):
 		market_role=index-1
@@ -662,8 +668,9 @@ func market(academy:bool):
 		A.cap(ticket,"%s%s   /   Age %d   /   %s"%[origin,League.ROLES[role],int(p.age),str(p.champion)],15,126,218,25,color,CENTER,16)
 		A.words(ticket,p.trainer,17,150,214,25,17,TEXT,S.BODY,CENTER)
 		A.words(ticket,"$%s / yr    ·    2 yrs"%format_number(int(p.salary)),15,176,218,28,17,MUTED,S.BODY,CENTER)
-		var label:="Start   $" if int(League.team().roster[role])<0 else "Sign   $"
-		var sign=A.button(line,label+format_number(League.signing_fee(p)),action.bind("sign",id),x+19,209,210,49,"plus")
+		var opening:bool=int(League.team().roster[role])<0
+		var label:="Sign   $"
+		var sign=A.button(line,label+format_number(League.signing_fee(p)),action.bind("sign",id),x+19,209,210,49,"plus",opening)
 		A.disable(sign,League.busy())
 		displayed+=1
 	if not displayed: label_bar("No players available in this role.")
@@ -698,7 +705,16 @@ func action(kind:String,id:int):
 		return
 	remember_scroll()
 	match kind:
-		"sign": last_message=League.sign(id)
+		"sign":
+			var count:=League.starters().size()
+			last_message=League.sign(id)
+			if League.starters().size()>count and market_role>=0:
+				market_role=League.vacancy()
+				scroll_y=0
+				if League.roster_ready():
+					last_message="All five starters signed. Your club is ready to play."
+					show_page("Overview")
+					return
 		"promote": last_message=League.promote(id)
 		"release": last_message=League.release(id)
 		"renew": last_message=League.renew(id)
@@ -756,13 +772,13 @@ func profile(id:int):
 			A.words(sheet,str(score),x+343,y-2,42,31,20,TEXT,S.NUMBER,RIGHT)
 	A.mark(sheet,"rule",312,500,784,4)
 	var own:bool=int(p.team)==int(League.data.club)
-	var starting:bool=own and int(League.team().roster[role])==id and not picks.is_empty()
+	var starting:bool=own and int(League.team().roster[role])==id and not picks.is_empty() and picks[role]!=""
 	var pick:String=picks[role] if starting else p.champion
 	if own and League.data.pending.is_empty():
 		A.cap(sheet,"Training",307,511,226,28,MUTED)
 		training_picker(sheet,id,307,542,370,true)
 	var left:int=714 if own and League.data.pending.is_empty() else 307
-	A.cap(sheet,("Locked pick" if not League.data.pending.is_empty() else "Draft forecast") if starting else "Preferred champion",left,511,368,28,MUTED)
+	A.cap(sheet,"Locked pick" if starting else "Preferred champion",left,511,368,28,MUTED)
 	A.words(sheet,pick+"    /    "+League.Champions.style(role,pick),left,544,362,49,21,color)
 
 func edit_name(id:int):
@@ -998,7 +1014,9 @@ func staff_page():
 		A.words(b,member.get("name","Vacant"),12,62,201,36,19,TEXT if member else MUTED,S.BOLD if member else S.BODY,CENTER)
 	var caption:="No staff costs until you hire."
 	if locked: caption="Finish the fixture or reset your draft to hire."
-	elif staff_count: caption="Last week’s net income from staff    "+money_delta(int(League.data.get("staff_net",0)))
+	elif staff_count:
+		caption="Last week’s net income from staff    "+money_delta(int(League.data.staff_net)) if League.data.has("staff_net") else "Weekly pay starts when you advance."
+	A.strip(self,226,639,455,49,Color("#08192ddf"))
 	A.words(self,caption,225,640,456,48,18,MUTED,S.BODY,CENTER)
 	var desk=A.strip(self,704,145,539,546,Color("#071933f5"))
 	A.mark(desk,"bloom",0,-10,539,154,Color(colour,.12))

@@ -234,7 +234,7 @@ func draft_checks(state,manager):
 	var rng0:int=state.rng.state
 	var preview:Array=state.preview_draft()
 	check(preview.size()==5 and preview==state.preview_draft() and rng0==state.rng.state,"Draft preview is stable")
-	check(buttons(manager,"Draft").is_empty() and buttons(manager,"Edit draft").is_empty(),"No manual draft navigation")
+	check(buttons(manager,"Watch draft").size()==1 and buttons(manager,"Instant result").size()==1,"Live draft or automatic result")
 	for i in range(5): check(preview[i] in state.Champions.pools[i],"Legal auto draft role")
 	check(state.load_game() and preview==state.preview_draft(),"Draft preview survives reload")
 	state.data.plan=4
