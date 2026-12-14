@@ -1,0 +1,20 @@
+config_version=5
+[application]
+config/name="Rift Manager"
+run/main_scene="res://Main.tscn"
+config/features=PackedStringArray("4.4","GL Compatibility")
+[autoload]
+League="*res://league.gd"
+[display]
+window/size/viewport_width=1280
+window/size/viewport_height=720
+window/stretch/mode="canvas_items"
+window/stretch/aspect="keep"
+window/handheld/orientation=0
+[input_devices]
+pointing/emulate_mouse_from_touch=true
+[rendering]
+renderer/rendering_method="gl_compatibility"
+renderer/rendering_method.mobile="gl_compatibility"
+anti_aliasing/quality/msaa_3d=1
+textures/default_filters/use_nearest_mipmap_filter=false
