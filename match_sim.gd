@@ -1,9 +1,7 @@
 extends RefCounted
 
 # Seeded, role-aware event model. The same results drive instant and broadcast matches.
-const CHAMPS=[
-	["Aatrox","Ornn","Gnar","Jax","Camille"],["Lee Sin","Vi","Sejuani","Jarvan IV","Viego"],["Ahri","Orianna","Azir","Sylas","Taliyah"],["Jinx","Kai'Sa","Ezreal","Aphelios","Varus"],["Leona","Nautilus","Rakan","Lulu","Braum"]
-]
+const Champions=preload("res://champions.gd")
 const LANES=["top lane","mid lane","bot lane","river"]
 const PLAN_NAMES=["Balanced","Early aggression","Scale late","Objective control","Split push","Protect ADC","Play through mid"]
 
@@ -75,16 +73,13 @@ static func plan_bonus(plan:int,minute:int,lane:int,kind:String)->float:
 
 static func make_players(teams:Array,rng:RandomNumberGenerator)->Array:
 	var ps:Array=[[],[]]
-	for role in range(5):
-		var options:Array=CHAMPS[role]
-		var first:String=str(teams[0][role].get("champion",options[0]))
-		if not options.has(first): first=options[0]
-		var second:String=str(teams[1][role].get("champion",options[1]))
-		if not options.has(second) or second==first:
-			second=options[(options.find(first)+1+rng.randi_range(0,options.size()-2))%options.size()]
-		for side in range(2):
+	var used:Dictionary={}
+	for side in range(2):
+		for role in range(5):
 			var p:Dictionary=teams[side][role]
-			ps[side].append({"id":p.id,"name":p.name,"role":role,"champion":first if side==0 else second,"kills":0,"deaths":0,"assists":0,"cs":0,"wards":0,"damage":0,"gold":500})
+			var pick:=Champions.next_free(role,str(p.get("champion","")),used,rng.randi_range(0,Champions.pools[role].size()-1))
+			used[pick]=true
+			ps[side].append({"id":p.id,"name":p.name,"role":role,"champion":pick,"kills":0,"deaths":0,"assists":0,"cs":0,"wards":0,"damage":0,"gold":500})
 	return ps
 
 static func kill_event(ps:Array,teams:Array,rng:RandomNumberGenerator,side:int,lane:int,group:bool)->String:
@@ -117,6 +112,8 @@ static func play(a:Array,b:Array,plan_a:int,plan_b:int,seed_value:int,with_timel
 	var teams:Array=[a,b]
 	var plans:Array=[plan_a,plan_b]
 	var ps:Array=make_players(teams,rng)
+	var left:=Champions.modifiers(ps[0],plan_a)
+	var right:=Champions.modifiers(ps[1],plan_b)
 	var timeline:Array=[]
 	var kills:Array=[0,0]
 	var towers:Array=[0,0]
@@ -156,9 +153,13 @@ static func play(a:Array,b:Array,plan_a:int,plan_b:int,seed_value:int,with_timel
 		var lane:int=rng.randi_range(0,2)
 		var role:int=[0,2,3][lane]
 		var lane_diff:float=lane_power(a,role,minute)-lane_power(b,role,minute)
-		var jdiff:float=jungle_power(a)-jungle_power(b)
-		var fight_diff:float=fight_power(a,minute)-fight_power(b,minute)
-		var obj_diff:float=objective_power(a)-objective_power(b)
+		var phase:float=clampf((minute-12.0)/10.0,0.0,1.0)
+		var tempo:float=lerpf(left.early-right.early,left.late-right.late,phase)
+		var jdiff:float=jungle_power(a)-jungle_power(b)+left.jungle-right.jungle
+		var fight_diff:float=fight_power(a,minute)-fight_power(b,minute)+left.fight-right.fight+tempo
+		var obj_diff:float=objective_power(a)-objective_power(b)+left.objectives-right.objectives
+		lane_diff+=left.lanes[lane]-right.lanes[lane]+tempo
+		if lane!=1 and minute>=12: lane_diff+=left.split-right.split
 		lane_diff+=form+gold_diff*0.45+plan_bonus(plan_a,minute,lane,"lane")-plan_bonus(plan_b,minute,lane,"lane")
 		pressure[lane]=clampf(float(pressure[lane])*0.85+lane_diff*0.028+rng.randfn(0,0.16),-1.0,1.0)
 		var event:String="Farming and vision control in "+str(LANES[lane])

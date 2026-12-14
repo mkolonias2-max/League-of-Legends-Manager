@@ -23,3 +23,18 @@ Five role-specific positions, 14 attributes each, preferred champions, free agen
 The seeded event model generates farming, kills, assists, gold, damage, wards, objective control and victory. A 3D spectator arena replays the same events with original procedural models and terrain. It is not a full playable MOBA; champion-specific abilities, detailed item builds and realistic animation are not implemented in the initial version.
 
 Unofficial fan project. Not endorsed by Riot Games or the named teams. No original League of Legends client models, textures or audio are included. Names are used for identification in a simulation. Do not distribute or commercialize without checking applicable third-party rights.
+
+## Careers 0.2
+The opening screen offers five independent autosaves. Tap Saves in the header to change clubs, make a manual save, or use Save as to continue from a separate copy in an empty slot. Deleting a slot requires confirmation and removes its automatic backup. A saved match keeps its original outcome when resumed.
+
+Slot 1 reads the original rift_manager.json file if it is in the same user data directory. Build 3 used a temporary Android signing key, so Careers has a separate package ID and can coexist with that build. The two apps cannot read each other's private saves. Keep the original app installed to keep its progress. The CI package is a debug build with a temporary key.
+
+## Draft and presentation
+The Draft tab has 173 champion names and 244 position options. Pick a starter, then select a champion or filter by playstyle. Your picks are saved with the career. Every match uses ten unique picks. The game resolves a clash by giving the managed side first choice and assigning the other side a seeded alternative. Starting a match locks both drafts until settlement.
+
+The eight playstyles and signature picks are simulation choices. Composition influences pressure, jungle skirmishes, late-game scaling, objectives, teamfights and side lanes. Name reference: https://www.leagueoflegends.com/en-us/champions/
+
+The citadel, five role illustrations, team crests and game icon are original artwork. The role portraits identify positions across all clubs. The match models are original role-based pieces. UI icons come from https://github.com/lucide-icons/lucide and fonts from https://github.com/google/fonts (Cinzel, Barlow and Barlow Condensed). Notices and licenses ship in ui/.
+
+## Verification
+Use a clean XDG_DATA_HOME when running the tests. The Android workflow checks startup, career and slot persistence, recovery, roster actions, unique drafting, match replay and result parity. It also renders a gallery of screens on a separate test career. The gallery is a separate artifact.

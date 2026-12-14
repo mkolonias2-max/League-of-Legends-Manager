@@ -1,9 +1,13 @@
 extends Node3D
 
 # Original, low-poly 3D MOBA arena. The visuals replay the seeded game events.
-const BLUE=Color("#42b9ed")
-const RED=Color("#ec5359")
-const GOLD=Color("#dfba70")
+const S=preload("res://ui/skin.gd")
+const Crest=preload("res://ui/crest.gd")
+const MUTED=S.MUTED
+const TEXT=S.TEXT
+const BLUE=Color("#6edaff")
+const RED=Color("#ff8588")
+const GOLD=S.GOLD
 const WHITE=Color("#eaf1f5")
 const BG=Color("#081822")
 const PATHS=[
@@ -36,15 +40,16 @@ var jungle_crystals:Array=[]
 var local_rng=RandomNumberGenerator.new()
 var clock:Label
 var score:Label
-var objectives:Label
+var objective_lines:Array=[]
 var headline:Label
-var plan_label:Label
+var speed_keys:Array=[]
+var skip_btn:Button
 var stat_labels:Array=[[],[]]
 var play_btn:Button
 var finish_btn:Button
 var camera_btn:Button
 var progress:ProgressBar
-var event_panel:PanelContainer
+var event_panel:Panel
 var timeline_label:Label
 var own_tag:String=""
 var opp_tag:String=""
@@ -310,94 +315,60 @@ func make_minion(side:int)->Node3D:
 	sphere(n,Vector3(0,0.49,0),0.105,Color("#d1c9a7"))
 	return n
 
-func hud_panel(parent:Node,position:Vector2,size:Vector2,fill:Color=BG)->PanelContainer:
-	var p=PanelContainer.new()
-	p.position=position
-	p.size=size
-	var s=StyleBoxFlat.new()
-	s.bg_color=fill
-	s.border_color=Color("#395060")
-	s.set_border_width_all(1)
-	s.set_corner_radius_all(6)
-	s.content_margin_left=10
-	s.content_margin_right=10
-	s.content_margin_top=6
-	s.content_margin_bottom=6
-	p.add_theme_stylebox_override("panel",s)
-	parent.add_child(p)
-	return p
-
-func hud_label(parent:Node,value:String,size:int,color:Color=WHITE)->Label:
-	var l=Label.new()
-	l.text=value
-	l.add_theme_font_size_override("font_size",size)
-	l.add_theme_color_override("font_color",color)
-	parent.add_child(l)
-	return l
-
-func hud_button(parent:Node,value:String,action:Callable,width:int=100)->Button:
-	var b=Button.new()
-	b.text=value
-	b.custom_minimum_size=Vector2(width,40)
-	b.add_theme_font_size_override("font_size",17)
-	b.pressed.connect(action)
-	parent.add_child(b)
-	return b
-
 func build_hud():
 	var layer=CanvasLayer.new()
 	add_child(layer)
 	var base=Control.new()
+	base.theme=S.game_theme()
 	layer.add_child(base)
 	base.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	base.mouse_filter=Control.MOUSE_FILTER_IGNORE
-	var top=hud_panel(base,Vector2(12,9),Vector2(1256,91),Color("#0c202dea"))
-	var v=VBoxContainer.new()
-	top.add_child(v)
-	var h=HBoxContainer.new()
-	h.alignment=BoxContainer.ALIGNMENT_CENTER
-	v.add_child(h)
-	hud_label(h,own_tag,27,BLUE)
-	score=hud_label(h,"0   –   0",32,WHITE)
-	hud_label(h,opp_tag,27,RED)
-	clock=hud_label(h,"00:00",24,GOLD)
-	var mid=HBoxContainer.new()
-	mid.alignment=BoxContainer.ALIGNMENT_CENTER
-	v.add_child(mid)
-	objectives=hud_label(mid,"Gold   •   Turrets   •   Dragons   •   Baron",18)
-	plan_label=hud_label(mid,"",15,Color("#9fb2bf"))
-	# Two compact spectator scoreboard columns; the central area stays clear.
+	S.fade(base,0,0,1280,180,Color("#030b16ee"),Color("#030b1600"))
+	S.fade(base,0,508,1280,212,Color("#030b1600"),Color("#030b16fb"))
+	# Mirror the two teams around the match clock.
 	for side in range(2):
-		var p=hud_panel(base,Vector2(12 if side==0 else 1054,111),Vector2(214,282),Color("#0a1a25de"))
-		var column=VBoxContainer.new()
-		p.add_child(column)
-		hud_label(column,own_tag if side==0 else opp_tag,20,side_colors[side])
+		var tag=own_tag if side==0 else opp_tag
+		var shade:Color=side_colors[side]
+		var header=S.panel_at(base,16+741*side,13,507,79,Color("#081728f5"))
+		S.fade(header,1,1,505,77,Color(shade,.21) if side==0 else Color(shade,.02),Color(shade,.02) if side==0 else Color(shade,.21),false)
+		S.panel_at(header,0,77,507,2,shade,Color.TRANSPARENT,0)
+		Crest.place(header,tag,13 if side==0 else 428,6,66)
+		var align=HORIZONTAL_ALIGNMENT_LEFT if side==0 else HORIZONTAL_ALIGNMENT_RIGHT
+		var dx=87 if side==0 else 11
+		S.text_at(header,tag+"    /    "+str(result.plans[side]).to_upper(),dx,5,410,31,20,shade,S.NUMBER,align)
+		var counters=S.text_at(header,"",dx,36,410,34,19,WHITE,S.BOLD,align)
+		objective_lines.append(counters)
+		var column=S.panel_at(base,16+1016*side,106,232,389,Color("#061523ee"),Color(shade,.44))
+		S.text_at(column,"BLUE SIDE" if side==0 else "RED SIDE",15,5,130,33,18,shade,S.NUMBER)
+		S.text_at(column,"K / D / A",129,5,90,33,16,MUTED,S.NUMBER,HORIZONTAL_ALIGNMENT_RIGHT)
 		for role in range(5):
-			var title=hud_label(column,"",17,WHITE)
-			var line=hud_label(column,"",14,Color("#9fb2bf"))
-			stat_labels[side].append([title,line])
-	# Event strip above control bar.
-	event_panel=hud_panel(base,Vector2(230,583),Vector2(820,65),Color("#0c202de8"))
-	var ev=VBoxContainer.new()
-	event_panel.add_child(ev)
-	headline=hud_label(ev,"Match begins",23,GOLD)
-	timeline_label=hud_label(ev,"Event-driven broadcast simulation",15,Color("#a1b4bd"))
-	var footer=hud_panel(base,Vector2(12,657),Vector2(1256,54),Color("#0c202df4"))
-	var controls=HBoxContainer.new()
-	footer.add_child(controls)
-	play_btn=hud_button(controls,"Pause",toggle_play,110)
-	hud_button(controls,"1×",set_speed.bind(1.0),60)
-	hud_button(controls,"2×",set_speed.bind(2.0),60)
-	hud_button(controls,"4×",set_speed.bind(4.0),60)
-	camera_btn=hud_button(controls,"Broadcast",switch_camera,130)
-	hud_button(controls,"Instant result",skip,145)
+			var y=40+role*69
+			S.panel_at(column,10,y,212,1,Color("#284150"),Color.TRANSPARENT,0)
+			S.role_art(column,role,11,y+9,41,51)
+			var title=S.text_at(column,"",62,y+2,91,25,17,WHITE)
+			var pick=S.text_at(column,"",62,y+22,158,23,16,S.ROLES[role],S.BODY)
+			var line=S.text_at(column,"",62,y+42,166,21,15,MUTED,S.BODY)
+			var kda=S.text_at(column,"",149,y+2,74,25,17,shade,S.NUMBER,HORIZONTAL_ALIGNMENT_RIGHT)
+			stat_labels[side].append([title,pick,line,kda])
+	var center=S.panel_at(base,531,10,218,87,Color("#051322fd"),GOLD)
+	score=S.text_at(center,"",5,0,208,51,39,TEXT,S.NUMBER,HORIZONTAL_ALIGNMENT_CENTER)
+	clock=S.text_at(center,"",7,47,204,30,23,GOLD,S.NUMBER,HORIZONTAL_ALIGNMENT_CENTER)
+	event_panel=S.panel_at(base,252,557,776,79,Color("#061422ee"),Color("#876943"))
+	headline=S.text_at(event_panel,"",13,3,750,41,23,Color.WHITE,S.BOLD,HORIZONTAL_ALIGNMENT_CENTER)
+	timeline_label=S.text_at(event_panel,"",13,41,750,31,18,MUTED,S.BODY,HORIZONTAL_ALIGNMENT_CENTER)
+	var controls=S.panel_at(base,15,645,1250,66,Color("#071421f7"))
+	play_btn=S.touch(controls,"Pause",toggle_play,9,8,121,50,"pause")
+	for i in range(3):
+		var rate:float=[1.0,2.0,4.0][i]
+		speed_keys.append(S.touch(controls,"%d×"%int(rate),set_speed.bind(rate),142+i*65,8,61,50))
+	set_speed(speed)
+	camera_btn=S.touch(controls,"Broadcast",switch_camera,345,8,180,50,"camera")
 	progress=ProgressBar.new()
-	progress.custom_minimum_size=Vector2(200,24)
-	progress.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	progress.show_percentage=false
 	progress.max_value=maxi(1,timeline.size()-1)
-	controls.add_child(progress)
-	finish_btn=hud_button(controls,"Return to club",return_to_club,160)
+	S.pos(controls,progress,546,29,270,8)
+	skip_btn=S.touch(controls,"Instant result",skip,839,8,190,50,"fast-forward")
+	finish_btn=S.touch(controls,"Return to club",return_to_club,1040,8,199,50,"chevron-right",true)
 	finish_btn.disabled=true
 
 func apply_frame(index:int,first:bool=false):
@@ -407,8 +378,8 @@ func apply_frame(index:int,first:bool=false):
 	var minutes:int=int(f.time)/60
 	clock.text="%02d:00" % minutes
 	score.text="%d   –   %d" % [int(f.kills[0]),int(f.kills[1])]
-	objectives.text="GOLD %.1fk / %.1fk    •    TURRETS %d / %d    •    DRAGONS %d / %d    •    BARON %d / %d" % [float(f.gold[0])/1000,float(f.gold[1])/1000,int(f.towers[0]),int(f.towers[1]),int(f.dragons[0]),int(f.dragons[1]),int(f.barons[0]),int(f.barons[1])]
-	plan_label.text=""
+	for side in range(2):
+		objective_lines[side].text="%.1fk gold    •    %d towers    •    %d dragons    •    %d Baron" % [float(f.gold[side])/1000,int(f.towers[side]),int(f.dragons[side]),int(f.barons[side])]
 	var label_prefix:String=""
 	if int(f.side)>=0: label_prefix=(own_tag if int(f.side)==0 else opp_tag)+"  ·  "
 	headline.text=label_prefix+str(f.event)
@@ -423,10 +394,10 @@ func apply_frame(index:int,first:bool=false):
 		for role in range(5):
 			var p:Dictionary=f.players[side][role]
 			var titles:Array=stat_labels[side][role]
-			titles[0].text="%s  %s" % [p.name,p.champion]
-			titles[0].text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
-			titles[0].custom_minimum_size.x=190
-			titles[1].text="%d/%d/%d  ·  CS %d  ·  W %d" % [int(p.kills),int(p.deaths),int(p.assists),int(p.cs),int(p.wards)]
+			titles[0].text=str(p.name)
+			titles[1].text=str(p.champion)
+			titles[2].text="%d CS    ·    %d wards" % [int(p.cs),int(p.wards)]
+			titles[3].text="%d/%d/%d" % [int(p.kills),int(p.deaths),int(p.assists)]
 			nameplates[side][role].text=str(p.champion)
 			var location:Vector3=role_location(side,role,f,minutes)
 			destinations[side][role]=location
@@ -482,9 +453,13 @@ func toggle_play():
 	if ended: return
 	playing=not playing
 	play_btn.text="Pause" if playing else "Play"
+	play_btn.icon=S.icon("pause" if playing else "play")
 
 func set_speed(value:float):
 	speed=value
+	for i in range(speed_keys.size()):
+		var active:bool=speed==[1.0,2.0,4.0][i]
+		speed_keys[i].add_theme_stylebox_override("normal",S.box(Color("#185061") if active else S.CARD,S.AQUA if active else S.LINE))
 
 func skip():
 	if timeline.is_empty(): complete_view()
@@ -497,6 +472,7 @@ func complete_view():
 	if winner>=0 and winner<2 and nexuses.size()==2: nexuses[1-winner].visible=false
 	headline.text=("VICTORY" if winner==0 else "DEFEAT")+"  •  "+(own_tag if winner==0 else opp_tag)+" destroys the Nexus"
 	timeline_label.text="%d minutes  ·  %d–%d kills  ·  Full box score available in History" % [int(result.get("duration",0)),int(result.kills[0]),int(result.kills[1])]
+	skip_btn.disabled=true
 	play_btn.disabled=true
 	finish_btn.disabled=false
 

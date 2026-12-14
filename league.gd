@@ -10,12 +10,14 @@ const SPECIAL=[
 	["Farming","Positioning","Kiting","DPS Output","Objective Damage","Late-Game Carrying"],
 	["Warding","Vision Denial","ADC Protection","Engage","Roaming","Shotcalling"]
 ]
-const CHAMPS=[
-	["Aatrox","Ornn","Gnar","Jax","Camille"],["Lee Sin","Vi","Sejuani","Jarvan IV","Viego"],["Ahri","Orianna","Azir","Sylas","Taliyah"],["Jinx","Kai'Sa","Ezreal","Aphelios","Varus"],["Leona","Nautilus","Rakan","Lulu","Braum"]
-]
+const Champions=preload("res://champions.gd")
 const PLANS=["Balanced","Early aggression","Scale late","Objective control","Split push","Protect ADC","Play through mid"]
 const TRAITS=["Exceptional trainer","Average trainer","Poor trainer"]
-const SAVE="user://rift_manager.json"
+const Careers = preload("res://career_store.gd")
+var active_slot := 0
+var save_failed := false
+var recovered_backup := false
+var slot_previews:Dictionary = {}
 const MatchSim=preload("res://match_sim.gd")
 var rng=RandomNumberGenerator.new()
 var data:Dictionary={}
@@ -26,32 +28,89 @@ func _ready():
 	rng.randomize()
 	var source=JSON.parse_string(FileAccess.get_file_as_string("res://rosters.json"))
 	if source is Array: seed_rows=source
-	load_game()
 
-func load_game():
-	for path in [SAVE,SAVE+".bak"]:
-		if not FileAccess.file_exists(path): continue
-		var parsed=JSON.parse_string(FileAccess.get_file_as_string(path))
-		if parsed is Dictionary and parsed.has("teams") and parsed.has("players"):
-			data=parsed
-			rng.state=int(str(data.get("rng",rng.state)))
-			return
+func slot_preview(slot:int) -> Dictionary:
+	if slot_previews.has(slot):
+		return slot_previews[slot]
+	if Careers.available(slot):
+		return {}
+	var record := Careers.read_slot(slot)
+	if record.is_empty():
+		return {"damaged":true}
+	var info := _preview(record.career, record.recovered, record.modified)
+	slot_previews[slot] = info
+	return info
 
-func save_game():
-	if data.is_empty(): return
-	data["rng"]=str(rng.state)
-	var f=FileAccess.open(SAVE+".tmp",FileAccess.WRITE)
-	if f==null: return
-	f.store_string(JSON.stringify(data))
-	f.close()
-	var dest=ProjectSettings.globalize_path(SAVE)
-	if FileAccess.file_exists(SAVE):
-		if FileAccess.file_exists(SAVE+".bak"): DirAccess.remove_absolute(dest+".bak")
-		DirAccess.rename_absolute(dest,dest+".bak")
-	DirAccess.rename_absolute(dest+".tmp",dest)
+func _preview(career:Dictionary, backup:bool, modified:int) -> Dictionary:
+	var club:Dictionary = career.teams[int(career.club)]
+	return {"name":club.name, "tag":club.tag, "region":club.region, "wins":club.wins,
+		"losses":club.losses, "year":career.year, "week":int(career.week)+1,
+		"stage":career.stage, "pending":not career.pending.is_empty(),
+		"backup":backup, "modified":modified}
 
-func fresh(team_index:int):
-	if team_index<0 or team_index>=seed_rows.size(): return
+func _activate(slot:int, backup:bool=false):
+	active_slot = slot
+	save_failed = false
+	recovered_backup = backup
+	pending_match = data.pending.duplicate(true)
+	Careers.remember(slot)
+
+func load_game(slot:int=0) -> bool:
+	if slot == 0:
+		slot = active_slot if active_slot else Careers.last_played()
+	if save_failed and not save_game():
+		return false
+	slot_previews.erase(slot)
+	var record := Careers.read_slot(slot)
+	if record.is_empty():
+		return false
+	data = record.career
+	rng.state = int(str(data.rng))
+	_activate(slot, record.recovered)
+	slot_previews[slot] = _preview(data, record.recovered, record.modified)
+	return true
+
+func _write(slot:int, backup:bool=false) -> bool:
+	data["rng"] = str(rng.state)
+	if not Careers.write_slot(slot, data, backup):
+		return false
+	slot_previews[slot] = _preview(data, false, FileAccess.get_modified_time(Careers.path_for(slot)))
+	return true
+
+func save_game() -> bool:
+	if data.is_empty():
+		return false
+	save_failed = not _write(active_slot, recovered_backup)
+	if not save_failed:
+		recovered_backup = false
+	return not save_failed
+
+# Keep playing the new copy. The previous slot remains a separate checkpoint.
+func save_as(slot:int) -> bool:
+	if data.is_empty() or not Careers.available(slot) or not _write(slot):
+		return false
+	_activate(slot)
+	return true
+
+func delete_slot(slot:int) -> bool:
+	slot_previews.erase(slot)
+	if not Careers.erase(slot):
+		return false
+	if slot == active_slot:
+		active_slot = 0
+		data = {}
+		pending_match = {}
+		save_failed = false
+		recovered_backup = false
+	return true
+
+func fresh(team_index:int, slot:int=1) -> bool:
+	if team_index<0 or team_index>=seed_rows.size() or not Careers.available(slot):
+		return false
+	if save_failed and not save_game():
+		return false
+	var previous := data
+	var previous_rng:int = rng.state
 	data={"year":2026,"week":0,"club":team_index,"cash":4000000,"teams":[],"players":[],"market":[],"youth":[],"schedule":[],"history":[],"plan":0,"rerolled":false,"champions":[],"stage":"Regional","playoff":[],"pending":{},"opponent_plans":{},"last_training":[]}
 	for row in seed_rows:
 		var team_row:Dictionary={"tag":row.tag,"name":row.name,"region":row.region,"roster":[],"bench":[],"wins":0,"losses":0}
@@ -61,22 +120,46 @@ func fresh(team_index:int):
 			if n.begins_with("Vacant"): base=63
 			if n in ["Chovy","Faker","Keria","Ruler","Bin","Knight","Zeus","Caps","Viper","Canyon","Gumayusi"]: base+=4
 			var id:int=add_player(n,role,base,rng.randi_range(20,27),data.teams.size(),false)
+			var used:Dictionary={}
+			for starter in team_row.roster:
+				used[player(int(starter)).champion]=true
+			player(id).champion=Champions.next_free(role,player(id).champion,used,id)
 			team_row.roster.append(id)
 		data.teams.append(team_row)
 	seed_market()
 	create_market(20)
 	youth_intake()
 	build_schedule()
-	save_game()
+	if not _write(slot):
+		data = previous
+		rng.state = previous_rng
+		return false
+	_activate(slot)
+	return true
 
 func add_player(n:String,role:int,base:int,age:int,club:int,prospect:bool)->int:
 	var ratings:Dictionary={}
 	for k in COMMON+SPECIAL[role]:
 		ratings[k]=clampi(base+rng.randi_range(-8,8),35,99)
 	var id:int=data.players.size()
-	var p:Dictionary={"id":id,"name":n,"role":role,"ratings":ratings,"age":age,"team":club,"potential":clampi(base+rng.randi_range(4,22),65,99),"trainer":TRAITS[rng.randi_range(0,2)],"salary":maxi(25000,base*base*45),"years":rng.randi_range(1,3),"prospect":prospect,"form":0,"training":SPECIAL[role][0],"champion":CHAMPS[role][0],"stats":{"games":0,"kills":0,"deaths":0,"assists":0,"cs":0,"wards":0,"damage":0,"gold":0}}
+	var p:Dictionary={"id":id,"name":n,"role":role,"ratings":ratings,"age":age,"team":club,"potential":clampi(base+rng.randi_range(4,22),65,99),"trainer":TRAITS[rng.randi_range(0,2)],"salary":maxi(25000,base*base*45),"years":rng.randi_range(1,3),"prospect":prospect,"form":0,"training":SPECIAL[role][0],"champion":Champions.preferred(role,n),"stats":{"games":0,"kills":0,"deaths":0,"assists":0,"cs":0,"wards":0,"damage":0,"gold":0}}
 	data.players.append(p)
 	return id
+
+func champion_taken(role:int,pick:String)->bool:
+	for raw in team().roster:
+		var starter:=player(int(raw))
+		if int(starter.role)!=role and starter.champion==pick: return true
+	return false
+
+func choose_champion(id:int,pick:String)->bool:
+	if not data.pending.is_empty() or id<0 or id>=data.players.size(): return false
+	var p:=player(id)
+	var role:=int(p.role)
+	if int(p.team)!=int(data.club) or not Champions.profiles[role].has(pick): return false
+	if champion_taken(role,pick): return false
+	p.champion=pick
+	return save_game()
 
 func player(id:int)->Dictionary:
 	return data.players[id]
@@ -145,6 +228,10 @@ func promote(id:int)->String:
 	if not team().bench.has(id): return "Not a reserve."
 	var role:int=int(player(id).role)
 	var old:int=int(team().roster[role])
+	var used:Dictionary={}
+	for starter in team().roster:
+		if int(starter)!=old: used[player(int(starter)).champion]=true
+	player(id).champion=Champions.next_free(role,player(id).champion,used,id)
 	team().roster[role]=id
 	team().bench.erase(id)
 	team().bench.append(old)

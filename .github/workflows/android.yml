@@ -69,3 +69,19 @@ jobs:
           name: Rift-Manager-APK
           path: build/rift-manager.apk
           if-no-files-found: error
+      - name: Render UI previews
+        env:
+          LIBGL_ALWAYS_SOFTWARE: "1"
+          GALLERY_DIR: ${{ runner.temp }}/screens
+        run: |
+          set -euo pipefail
+          mkdir -p "$GALLERY_DIR"
+          XDG_DATA_HOME="$(mktemp -d)" timeout 120s xvfb-run -a -s "-screen 0 1366x768x24" godot --path . --rendering-method gl_compatibility --audio-driver Dummy --resolution 1280x720 --script tests/gallery.gd 2>&1 | tee /tmp/gallery.log
+          if grep -E 'SCRIPT ERROR|Capture failed for' /tmp/gallery.log; then exit 1; fi
+          test -s "$GALLERY_DIR/03-Overview.png"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Rift-Manager-Screens
+          path: ${{ runner.temp }}/screens/*.png
+          if-no-files-found: error
+          retention-days: 7
