@@ -67,16 +67,7 @@ func run():
 		root.remove_child(arena)
 		arena.free()
 	# A second, fixed effects test lineup exercises every primary magic type.
-	var blue=state.team_lineup(2)
-	var red=state.team_lineup(1)
-	for i in range(5):
-		blue[i].champion=["Ornn","Volibear","Lux","Ashe","Nami"][i]
-		red[i].champion=["Gwen","Brand","Anivia","Kai'Sa","Leona"][i]
-	var battle
-	for seed_id in range(20):
-		battle=state.MatchSim.play(blue,red,3,5,seed_id,true)
-		if int(battle.duration)>=30: break
-	state.pending_match={"opponent":1,"result":battle}
+	effects_fixture(state)
 	var effects_arena=load("res://Match.tscn").instantiate()
 	root.add_child(effects_arena)
 	effects_arena.set_process(false)
@@ -99,9 +90,14 @@ func capture_fights(arena,effects:bool):
 		if not effects:
 			arena.study.seek(4.09 if kind=="dragon" else 5.38)
 			await capture("07-"+kind.capitalize())
+			if kind=="fight":
+				arena.study.seek(arena.study.log_data.duration-.68)
+				arena.view_log()
+				await capture("10-Fight-log")
+				arena.close_log()
 		elif kind=="fight":
 			for c in arena.study.log_data.casts:
-				if c.fx in ["ice","fire","beam","storm"] and not seen.has(c.fx) and c.hit>1.8:
+				if c.fx in ["ice","fire","beam","storm"] and not seen.has(c.fx):
 					seen[c.fx]=true
 					arena.study.seek(c.hit+(.36 if c.fx=="ice" else -.089))
 					await capture("08-"+c.fx.capitalize())
@@ -109,3 +105,15 @@ func capture_fights(arena,effects:bool):
 			arena.study.seek(arena.study.log_data.duration-2.02)
 			await capture("09-Smite")
 		arena.finish_scene()
+
+static func effects_fixture(state):
+	var blue=state.team_lineup(2)
+	var red=state.team_lineup(1)
+	for i in range(5):
+		blue[i].champion=["Ornn","Volibear","Lux","Ashe","Nami"][i]
+		red[i].champion=["Gwen","Brand","Anivia","Kai'Sa","Leona"][i]
+	var battle
+	for seed_id in range(20):
+		battle=state.MatchSim.play(blue,red,3,5,seed_id,true)
+		if int(battle.duration)>=30: break
+	state.pending_match={"opponent":1,"result":battle}

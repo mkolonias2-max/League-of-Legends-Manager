@@ -181,7 +181,7 @@ func orb(a:Vector2,b:Vector2,u:float,hue:Color,fx:String):
 func erupt(p:Vector2,c:Color,u:float,fx:String):
 	var radius:=sqrt(u)*93
 	var alpha:=1.0-u
-	halo(p,radius*1.7,c,alpha*.97)
+	halo(p,radius*1.7,c,alpha*.71)
 	oval(p,radius,c.lerp(Color.WHITE,.21),4.4*alpha)
 	oval(p,radius*1.22,Color(c,alpha),2.4*alpha)
 	sparks(p,106,c,u,21)
@@ -213,7 +213,7 @@ func erupt(p:Vector2,c:Color,u:float,fx:String):
 				line(pt+Vector2.UP*5,pt+Vector2.DOWN*5,Color(WHITE,alpha),2.4)
 				line(pt+Vector2.LEFT*5,pt+Vector2.RIGHT*5,Color(WHITE,alpha),2.4)
 		"sun","star","smite","beam":
-			glint(p,116*alpha,c,alpha)
+			glint(p,83*alpha,c,alpha*.82)
 			glint(p+Vector2.UP*42,64*alpha,c,alpha)
 
 func show_cast(c:Dictionary):
@@ -258,10 +258,24 @@ func number_label(text:String,p:Vector2,colour:Color,pt:int):
 
 func _draw():
 	if log_data.is_empty() or heads.size()<10: return
-	for p in lamps: halo(p,66,Color("#65ebdc"),.35)
+	var dragon:bool=log_data.kind=="dragon"
+	var pit:bool=log_data.kind!="fight"
+	var light:Color=Color("#ffa046") if dragon else (Color("#b87bff") if pit else Color("#65ebdc"))
+	for p in lamps: halo(p,73,light,.53)
+	if pit and down[10]<0:
+		halo(base[10],222,light,.42,.53)
+		for j in range(12):
+			var angle:float=j*TAU/12+time*.41
+			var pt:Vector2=base[10]+Vector2(119*cos(angle),53*sin(angle))
+			glint(pt,4.42+1.65*sin(j*3.51+time*3),light,.73)
+			var mark:=PackedVector2Array()
+			for k in range(12):
+				var u:=angle+k*.035
+				mark.append(base[10]+Vector2(119*cos(u),53*sin(u)))
+			draw_polyline(mark,Color(light,.71),1.52,true)
 	for i in range(48):
-		var p:=Vector2(fposmod(i*277.131+sin(time*.99+i)*18,1280),573-fposmod(67*i+time*(11+i%6),526))
-		halo(p,5,Color("#ffed9d"),.37+.27*sin(time+i))
+		var p:=Vector2(fposmod(i*277.131+sin(time*.99+i)*18,1280),565-fposmod(67*i+time*(28+i%13 if pit else 11+i%6),526))
+		halo(p,7 if pit else 5,light.lightened(.4),.46+.33*sin(time+i))
 	for i in range(10):
 		if down[i]>0: continue
 		var hue:Color=TEAM[int(i/5)]

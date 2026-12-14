@@ -38,7 +38,7 @@ Academy and free-agent placeholders get unique nicknames on creation and on load
 
 Every fixture gets an automatic draft with 173 champion names and 244 position options. The preview in Overview and Squad updates with tactics and roster changes. Selection prioritises the game plan, player strengths, the opponent, composition and fresh picks. It reserves ten unique champions across both teams. The prior preferred picks remain one influence on the selection. Starting a match locks the picks, including when a previous version's pending match is imported.
 
-The default 1× speed takes 3.45 seconds per match minute. Teamfights and objective contests pause the regular broadcast. Watch the engagement from the close camera, slow to half speed, pause, replay, skip the current scene or jump to the result. Last fight replays the previous encounter. The close-up records each takedown, depicts the securing side and plays original elemental abilities. Combat HP, damage numbers and spell names describe the staged exchange within that encounter. The match simulation owns the final statistics. Older timelines reconstruct takedown pairs from stat changes where the original result lacked the sequence.
+The default 1× speed takes 3.45 seconds per match minute. Teamfights and objective contests pause the regular broadcast. Watch the engagement from the close camera, slow to half speed, pause, replay, skip the current scene or jump to the result. Last fight replays the previous encounter. Fight log pauses the action and lists all casts so far. Tap a row to replay that cast from the windup. The close-up records each takedown, depicts the securing side and plays original elemental abilities. Combat HP, damage numbers and spell names describe the staged exchange within that encounter. The match simulation owns the final statistics. Older timelines reconstruct takedown pairs from stat changes where the original result lacked the sequence.
 
 ## Presentation
 
@@ -48,3 +48,5 @@ The citadel, five role illustrations, team crests and game icon are original art
 
 ## Verification
 Use a clean XDG_DATA_HOME when running the tests. The Android workflow checks startup, career and slot persistence, recovery, roster actions, automatic drafting, existing roster migration, nickname edits, detailed match replay and result parity. It also renders a gallery of screens on a separate test career. The gallery is a separate artifact.
+
+Including [reel] in a push commit message also records a 15-second test montage of dragon, teamfight and Baron from the actual game at 24 frames per second. The QA fixture uses a fixed lineup for coverage of elemental effects.

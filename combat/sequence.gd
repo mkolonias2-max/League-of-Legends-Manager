@@ -7,11 +7,11 @@ const GROUPS={
 	"fire":"Annie|Brand|Ornn|Shyvana|Smolder|Rumble|Milio|Ziggs|Corki|Gangplank|Kled|Aurelion Sol",
 	"ice":"Anivia|Ashe|Braum|Lissandra|Nunu & Willump|Sejuani|Trundle",
 	"beam":"Lux|Vel'Koz|Viktor|Xerath|Senna|Lucian|Jayce|Heimerdinger|Leona|Mel|Aphelios",
-	"storm":"Volibear|Kennen|Zeri|Blitzcrank|Ryze|Vi|Ezreal|Jayce|Ekko|Zilean|Zoe",
+	"storm":"Volibear|Kennen|Zeri|Blitzcrank|Ryze|Vi|Ezreal|Ekko|Zilean|Zoe",
 	"tide":"Nami|Nilah|Fizz|Illaoi|Tahm Kench|Pyke|Nautilus|Aurora|Gragas",
 	"bloom":"Zyra|Neeko|Ivern|Maokai|Teemo|Cassiopeia|Twitch|Singed|Lillia|Kog'Maw|Renata Glasc|Zac|Elise",
 	"void":"Malzahar|Veigar|Syndra|Morgana|Vex|Kai'Sa|Bel'Veth|Kassadin|Karthus|Kha'Zix|Cho'Gath|Rek'Sai|Nocturne|Fiddlesticks|Swain|Vladimir|Thresh|Viego|Kayn",
-	"sun":"Azir|Kayle|Aatrox|Aurelion Sol|Bard|Garen|Nasus|Pantheon|Renekton|Sivir|Rell|K'Sante|Galio|Taric",
+	"sun":"Azir|Kayle|Aatrox|Bard|Garen|Nasus|Pantheon|Renekton|Sivir|Rell|K'Sante|Galio|Taric",
 	"wind":"Janna|Yasuo|Yone|Qiyana|Riven|Taliyah|Quinn|Wukong|Xayah|Rakan|Yunara|Lee Sin|Jhin",
 	"star":"Ahri|Soraka|Seraphine|Sona|Lulu|Karma|Yuumi|Diana|Gwen|Kindred|LeBlanc|Hwei|Orianna|Twisted Fate|Shen"
 }
@@ -93,13 +93,29 @@ static func build(frame:Dictionary,prev:Dictionary)->Dictionary:
 	var kills:Array=meta.eliminations if meta.has("eliminations") else legacy(frame,prev)
 	var seed_value:int=int(frame.time)/60+int(frame.kills[0])*5+int(frame.kills[1])*9
 	var order:Array=[0,5,6,1,2,7,8,3,4,9]
+	# Change the first wave and targeting with the fixture, independent of
+	# how often a replay is opened. Supports stay early enough to peel.
+	var setup:=RandomNumberGenerator.new()
+	setup.seed=seed_value*7457+int(units[0].id)*101+int(units[5].id)
+	for i in range(9,0,-1):
+		var next:=setup.randi_range(0,i)
+		var prev_index:int=order[next]
+		order[next]=order[i]
+		order[i]=prev_index
+	for support in [4,9]:
+		var place:=order.find(support)
+		if place>7:
+			var early:=setup.randi_range(0,5)
+			while order[early] in [4,9]: early=(early+1)%6
+			order[place]=order[early]
+			order[early]=support
 	var casts:Array=[]
 	var hp:=max_hp(units,kind)
 	var offset:int=seed_value%5
 	var victim:int=int(kills[0][1]) if kills.size() else (1-winner)*5+offset
 	# Both formations engage. The side contesting an objective can take the lead.
 	for i in range(10):
-		var source:int=order[(i+2*(seed_value%3))%10]
+		var source:int=order[i]
 		var side:=int(source/5)
 		var target:int=5*(1-side)+(source%5+offset)%5
 		if objective and (source%5 in [1,3] or source%5==2 and side==winner):
@@ -142,6 +158,13 @@ static func build(frame:Dictionary,prev:Dictionary)->Dictionary:
 	for c in casts:
 		var dst:int=c.dst
 		var before:int=health[dst]
+		if int(c.amount)<0:
+			# Heal or ward the most exposed ally if the first choice is healthy.
+			var first_ally:=int(c.src/5)*5
+			for i in range(first_ally,first_ally+5):
+				if int(hp[i])-int(health[i])>int(hp[dst])-int(health[dst]): dst=i
+			c.dst=dst
+			before=health[dst]
 		c.amount=before if c.ko else clampi(c.amount,before-int(hp[dst]),maxi(0,before-1))
 		health[dst]-=int(c.amount)
 		c.after=health[dst]

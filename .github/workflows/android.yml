@@ -88,3 +88,22 @@ jobs:
           path: ${{ runner.temp }}/screens/*.png
           if-no-files-found: error
           retention-days: 7
+      - name: Record 15 seconds of the three combat scenes
+        if: contains(github.event.head_commit.message, '[reel]')
+        env:
+          LIBGL_ALWAYS_SOFTWARE: "1"
+          REEL_DIR: ${{ runner.temp }}/reel
+        run: |
+          set -euo pipefail
+          mkdir -p "$REEL_DIR"
+          XDG_DATA_HOME="$(mktemp -d)" timeout 390s xvfb-run -a -s "-screen 0 1366x768x24" godot --path . --rendering-method gl_compatibility --audio-driver Dummy --resolution 1280x720 --script tests/reel.gd 2>&1 | tee /tmp/reel.log
+          if grep -E 'SCRIPT ERROR|Capture error' /tmp/reel.log; then exit 1; fi
+          test -s "$REEL_DIR/0359.jpg"
+      - uses: actions/upload-artifact@v4
+        if: contains(github.event.head_commit.message, '[reel]')
+        with:
+          name: Rift-Manager-Reel
+          path: ${{ runner.temp }}/reel/*.jpg
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 2

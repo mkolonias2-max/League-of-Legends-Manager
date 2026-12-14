@@ -1,8 +1,8 @@
 extends Node3D
 const Geo=preload("res://combat/sculpt.gd")
-const SLATE=Color("#24374b")
+const SLATE=Color("#142b39")
 const LINE=Color("#4a5861")
-const TRIM=Color("#bf9863")
+const TRIM=Color("#a58258")
 const NIGHT=Color("#0c1a2a")
 var lamps:Array=[]
 
@@ -25,14 +25,14 @@ func build():
 	stone.join(Vector3(0,-.28,0),Vector3(0,-.033,0),9.67,9.67,NIGHT,64)
 	for band in range(10):
 		var count:int=12+band*6
-		var tint:=SLATE if band%3!=0 else Color("#344456")
+		var tint:=SLATE if band%3!=0 else Color("#1c3440")
 		for n in range(count):
 			var angle:float=TAU*(n+band*.5)/count
 			var a:float=angle+.002
 			var b:float=angle+TAU/count-.002
 			var inner:float=.958*band+.014
 			var outer:float=.958*(band+1)-.012
-			var tone:=tint.lightened(rand.randf_range(.0,.089))
+			var tone:=tint.lightened(rand.randf_range(.0,.063))
 			stone.quad(point(inner,a),point(outer,a),point(outer,b),point(inner,b),tone)
 	for r in [.81,2.77,3.04,5.63,8.48,8.69,9.49]:
 		ring(stone,r,.05,.009,TRIM if r not in [3.04,5.63] else LINE)

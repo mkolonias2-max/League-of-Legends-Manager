@@ -33,6 +33,8 @@ var hud:Control
 var study
 var replay_btn:Button
 var scene_btn:Button
+var log_btn:Button
+var resume_after_log:bool=false
 var scene_index:int=-1
 var previous_scene:int=-1
 var reviewing:bool=false
@@ -89,6 +91,8 @@ func _ready():
 		study=Encounter.new()
 		add_child(study)
 		study.build(result.players[0]+result.players[1],[own_tag,opp_tag])
+		study.resume_requested.connect(close_log)
+		study.jump_requested.connect(jump_to_cast)
 		camera.current=true
 
 func material(c:Color,glow:bool=false)->StandardMaterial3D:
@@ -454,6 +458,8 @@ func build_hud():
 	replay_btn.hide()
 	scene_btn=S.touch(controls,"Skip scene",finish_scene,412,8,180,50,"chevron-right")
 	scene_btn.hide()
+	log_btn=S.touch(controls,"Fight log",view_log,1040,8,199,50,"book-open",true)
+	log_btn.hide()
 	progress=ProgressBar.new()
 	progress.show_percentage=false
 	progress.max_value=maxi(1,timeline.size()-1)
@@ -555,6 +561,21 @@ func set_speed(value:float):
 		var active:bool=speed==SPEEDS[i]
 		speed_keys[i].add_theme_stylebox_override("normal",S.box(Color("#185061") if active else S.CARD,S.AQUA if active else S.LINE))
 
+func view_log():
+	if not study or not study.active: return
+	resume_after_log=playing
+	if playing: toggle_play()
+	study.open_log()
+
+func close_log():
+	study.close_log()
+	if resume_after_log and not playing: toggle_play()
+
+func jump_to_cast(moment:float):
+	study.close_log()
+	study.seek(moment)
+	if not playing: toggle_play()
+
 func next_frame():
 	if at>=timeline.size()-1: return
 	var index:=at+1
@@ -578,6 +599,7 @@ func open_scene(index:int,replay:bool):
 	camera_btn.hide()
 	progress.hide()
 	scene_btn.show()
+	log_btn.show()
 	replay_btn.show()
 	replay_btn.text="Replay"
 	finish_btn.hide()
@@ -591,6 +613,7 @@ func open_scene(index:int,replay:bool):
 func leave_scene():
 	if not study or not study.active: return
 	study.close()
+	log_btn.hide()
 	camera.current=true
 	hud.show()
 	map_root.show()
