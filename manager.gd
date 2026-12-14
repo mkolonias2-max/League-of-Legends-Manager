@@ -1,17 +1,19 @@
 extends Control
-
+# The moving parts are ornamental. Every management action has a fixed tap target.
 const S=preload("res://ui/skin.gd")
+const A=preload("res://atlas/ink.gd")
 const Crest=preload("res://ui/crest.gd")
-const Mist=preload("res://ui/mist.gd")
-const PANEL=S.PANEL
-const CARD=S.CARD
-const GOLD=S.GOLD
-const TEXT=S.TEXT
-const MUTED=S.MUTED
-const BLUE=S.AQUA
+const GOLD=A.GOLD
+const BLUE=A.BLUE
+const TEXT=A.TEXT
+const MUTED=A.MUTED
+const INK=A.INK
+const LIGHT=A.LIGHT
+const RED=A.RED
+const CENTER=HORIZONTAL_ALIGNMENT_CENTER
+const RIGHT=HORIZONTAL_ALIGNMENT_RIGHT
 const TABS={"Overview":"house","Squad":"users-round","Free agents":"user-search","Academy":"graduation-cap","Training":"chart-no-axes-combined","Tactics":"route","Standings":"trophy","History":"history"}
 var body:VBoxContainer
-var status:Label
 var page:String="Overview"
 var target_slot:int=0
 var confirm_delete:int=0
@@ -20,137 +22,123 @@ var slot_error:bool=false
 var market_role:int=-1
 var region_filter:String="All"
 var last_message:String=""
+var scroll_y:int=0
+var picks:Array=[]
 
 func _ready():
-	theme=S.game_theme()
+	theme=A.make_theme()
 	show_page("Saves" if League.data.is_empty() else "Overview")
 
-func backdrop(full:bool):
-	S.picture(self,S.CITADEL,0,0,1280,720)
-	if full:
-		S.fade(self,0,270,1280,450,Color("#03121c00"),Color("#030b16fa"))
-		S.fade(self,360,0,920,720,Color("#030c1700"),Color("#030c17f8"),false)
-		S.pos(self,Mist.new(),0,0,540,720)
-		return
-	S.panel_at(self,0,0,1280,720,Color("#04101ece"),Color.TRANSPARENT,0)
-	S.fade(self,0,0,1280,720,Color("#09152826"),Color("#041120ee"))
-
-func make_body(x:float,y:float,w:float,h:float):
+func make_body(x:float,y:float,w:float,h:float,spacing:int=7):
 	var scroll=ScrollContainer.new()
 	scroll.horizontal_scroll_mode=ScrollContainer.SCROLL_MODE_DISABLED
-	scroll.scroll_deadzone=10
+	scroll.scroll_deadzone=9
 	S.pos(self,scroll,x,y,w,h)
 	body=VBoxContainer.new()
 	body.size_flags_horizontal=Control.SIZE_EXPAND_FILL
-	body.add_theme_constant_override("separation",10)
+	body.add_theme_constant_override("separation",spacing)
 	scroll.add_child(body)
+	if scroll_y>0: scroll.set_deferred("scroll_vertical",scroll_y)
+	scroll_y=0
+
+func remember_scroll():
+	if is_instance_valid(body) and body.is_inside_tree() and body.get_parent() is ScrollContainer:
+		scroll_y=body.get_parent().scroll_vertical
+
+func sheet_row(h:float)->Control:
+	var line=Control.new()
+	line.custom_minimum_size.y=h
+	line.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	line.mouse_filter=Control.MOUSE_FILTER_PASS
+	body.add_child(line)
+	return line
 
 func show_page(next:String):
+	if next!=page: scroll_y=0
 	page=next
-	var active:bool=not League.data.is_empty()
-	if not active and page!="Choose club": page="Saves"
+	if League.data.is_empty() and page!="Choose club": page="Saves"
 	for c in get_children():
 		remove_child(c)
 		c.queue_free()
-	backdrop(page=="Saves")
+	body=null
+	A.sky(self,page)
 	if page=="Saves":
 		save_slots()
 		return
 	if page=="Choose club":
-		S.touch(self,"Back to saves",open_saves,28,22,188,52,"arrow-left")
-		S.text_at(self,"Choose your club",249,16,620,64,32,GOLD,S.title())
-		S.text_at(self,"NEW CAREER     /     SLOT 0%d" % target_slot,884,24,363,44,21,BLUE,S.NUMBER,HORIZONTAL_ALIGNMENT_RIGHT)
-		make_body(28,92,1224,612)
 		club_selection()
 		return
-	S.panel_at(self,0,0,1280,114,Color("#061320ee"),Color.TRANSPARENT,0)
-	Crest.place(self,"",20,7,48,true)
-	S.text_at(self,"RIFT",76,3,130,38,27,GOLD,S.title(3))
-	S.text_at(self,"MANAGER",78,34,136,18,14,TEXT,S.title(2))
-	S.panel_at(self,211,12,1,37,S.LINE,Color.TRANSPARENT,0)
-	Crest.place(self,str(League.team().tag),231,6,48)
-	S.text_at(self,str(League.team().name),291,8,336,44,22,TEXT,S.BOLD)
-	S.text_at(self,"%s    /    %d    /    WEEK %02d" % [League.team().region,int(League.data.year),int(League.data.week)+1],628,9,270,42,19,MUTED,S.NUMBER)
-	S.picture(self,S.icon("coins"),910,20,22,22,GOLD)
-	S.text_at(self,"$"+format_number(int(League.data.cash)),941,8,150,44,22,GOLD,S.NUMBER)
-	S.touch(self,"Saves  ·  %d" % League.active_slot,open_saves,1106,7,150,46,"save")
-	var nav=row(self)
-	nav.add_theme_constant_override("separation",0)
-	nav.position=Vector2(20,62)
-	nav.size=Vector2(1240,52)
-	for tab in TABS:
-		var b=button_for(nav,tab,show_page.bind(tab))
-		b.size_flags_horizontal=Control.SIZE_EXPAND_FILL
-		S.action(b,TABS[tab])
-		S.tab(b,tab==page)
-	S.panel_at(self,0,114,1280,1,Color("#345365"),Color.TRANSPARENT,0)
-	var warning=""
-	if League.save_failed: warning="Autosave failed. Open Saves to retry or save to an empty slot."
-	elif League.recovered_backup: warning="Recovered slot %d from backup. Save again to repair the main file." % League.active_slot
-	if not warning.is_empty() or not last_message.is_empty():
-		var tone=GOLD if not warning.is_empty() else BLUE
-		status=S.text_at(self,warning if not warning.is_empty() else last_message,27,118,1223,27,18,tone)
-	else:
-		status=S.text_at(self,"%s    /    %s" % [str(League.data.stage).to_upper(),page.to_upper()],27,118,1223,27,17,MUTED,S.NUMBER)
-	if page=="Overview":
-		overview()
-		return
-	if page=="Tactics":
-		tactics()
-		return
-	make_body(26,151,1228,554)
+	picks=League.preview_draft()
+	navigation()
 	match page:
+		"Overview": overview()
 		"Squad": squad()
 		"Free agents": market(false)
 		"Academy": market(true)
 		"Training": training()
+		"Tactics": tactics()
 		"Standings": standings()
 		"History": history()
+	notice()
 
-func label_for(parent:Node,value:String,size:int=19,color:Color=TEXT)->Label:
-	var l=Label.new()
-	l.text=value
-	l.add_theme_font_size_override("font_size",size)
-	l.add_theme_color_override("font_color",color)
-	parent.add_child(l)
-	return l
+func notice():
+	var message:=last_message
+	last_message=""
+	var warning:=false
+	if League.save_failed:
+		message="Autosave failed. Open Saves to retry or save to an empty slot."
+		warning=true
+	elif League.recovered_backup:
+		message="Recovered slot %d from backup. Save again to repair the main file." % League.active_slot
+		warning=true
+	if message.is_empty(): return
+	# Cover the informational strip briefly, leaving the navigation usable.
+	var banner=A.mark(self,"flag",226,12,1023,49,Color("#38192a") if warning else Color("#0a3140"))
+	A.words(banner,message,20,1,983,46,19,RED if warning else BLUE,S.BOLD,CENTER)
+	if not warning:
+		var reveal=banner.create_tween()
+		reveal.tween_interval(2.1)
+		reveal.tween_property(banner,"modulate:a",0.0,.38)
+		reveal.tween_callback(banner.queue_free)
 
-func button_for(parent:Node,title:String,action:Callable,width:int=0)->Button:
-	var b=Button.new()
-	b.text=title
-	b.custom_minimum_size=Vector2(width,42)
-	b.pressed.connect(action)
-	parent.add_child(b)
-	return b
+func navigation():
+	A.strip(self,0,0,195,720,Color("#0511278a"))
+	var home=A.blank(self,show_page.bind("Overview"),12,9,175,70)
+	A.mark(home,"compass",0,6,56,56)
+	A.words(home,"RIFT",61,4,109,40,29,LIGHT,S.title(3))
+	A.words(home,"MANAGER",62,39,112,21,14,TEXT,S.title(2))
+	var current:=TABS.keys().find(page)
+	A.mark(self,"route",0,0,205,720,GOLD,current)
+	for i in range(TABS.size()):
+		var tab:String=TABS.keys()[i]
+		var at:Vector2=A.Mark.STOPS[i]
+		var b=A.blank(self,show_page.bind(tab),9,at.y-28,186,56,tab)
+		var hue=LIGHT if current==i else Color("#cee0e4")
+		S.picture(b,S.icon(TABS[tab]),at.x-19,18,20,20,TEXT if i==current else GOLD)
+		A.words(b,tab,at.x+17,2,160-at.x,52,21 if i==current else 20,hue,S.BOLD if i==current else S.BODY)
+	A.button(self,"Saves  ·  %d"%League.active_slot,open_saves,17,650,163,51,"save")
+	var club:=League.team()
+	Crest.place(self,club.tag,224,6,57)
+	A.words(self,club.name,292,5,329,37,24,TEXT)
+	A.cap(self,"%s    /    %s"%[club.region,League.data.stage],293,39,320,22,GOLD)
+	var week:=int(League.data.week)+1
+	A.mark(self,"rule",627,30,51,5,GOLD)
+	A.cap(self,"Season %d"%int(League.data.year),686,11,123,42,BLUE,CENTER,21)
+	A.mark(self,"moon",821,12,39,39,GOLD,((week-1)%5))
+	A.cap(self,"Week %02d"%week,873,10,106,43,TEXT,HORIZONTAL_ALIGNMENT_LEFT,21)
+	A.mark(self,"rule",973,30,60,5,GOLD)
+	S.picture(self,S.icon("coins"),1069,22,22,22,GOLD)
+	A.words(self,"$"+format_number(int(League.data.cash)),1098,8,152,47,24,LIGHT,S.NUMBER,RIGHT)
+	A.mark(self,"rule",224,65,1024,5)
 
-func row(parent:Node)->HBoxContainer:
-	var h=HBoxContainer.new()
-	h.add_theme_constant_override("separation",10)
-	parent.add_child(h)
-	return h
+func heading(title:String,note:String=""):
+	A.words(self,title,226,76,613,59,32,LIGHT,S.title(2))
+	if note!="": A.words(self,note,763,82,477,47,18,MUTED,S.BODY,RIGHT)
 
-func block(parent:Node)->VBoxContainer:
-	var p=PanelContainer.new()
-	p.size_flags_horizontal=Control.SIZE_EXPAND_FILL
-	parent.add_child(p)
-	var v=VBoxContainer.new()
-	v.add_theme_constant_override("separation",6)
-	p.add_child(v)
-	return v
-
-func expanding(parent:Node):
-	var c=Control.new()
-	c.size_flags_horizontal=Control.SIZE_EXPAND_FILL
-	parent.add_child(c)
-
-func select_box(parent:Node,options:Array,initial:int,callback:Callable)->OptionButton:
-	var o=OptionButton.new()
-	o.custom_minimum_size=Vector2(190,42)
-	for option in options: o.add_item(str(option))
-	o.selected=clampi(initial,0,maxi(0,options.size()-1))
-	o.item_selected.connect(callback)
-	parent.add_child(o)
-	return o
+func label_bar(message:String):
+	var header=sheet_row(31)
+	A.cap(header,message,3,0,670,30,GOLD,HORIZONTAL_ALIGNMENT_LEFT,19)
+	A.mark(header,"rule",673,13,340,5,GOLD)
 
 func format_number(n:int)->String:
 	var value:String=str(absi(n))
@@ -238,120 +226,106 @@ func pick_backup(slot:int=0):
 	dialog.popup_centered_ratio(.8)
 
 func save_slots():
-	const CENTER=HORIZONTAL_ALIGNMENT_CENTER
-	# Title and lighting sit below the focal point of the landscape.
-	S.fade(self,0,350,568,370,Color("#030b1800"),Color("#030b18db"))
-	S.text_at(self,"RIFT",20,419,539,126,98,Color("#ffe6b4"),S.title(12),CENTER)
-	S.text_at(self,"MANAGER",20,532,539,64,39,TEXT,S.title(10),CENTER)
-	S.fade(self,93,614,181,1,Color(GOLD,0),GOLD,false)
-	S.fade(self,306,614,181,1,GOLD,Color(GOLD,0),false)
-	Crest.place(self,"",273,597,34,true)
-	S.text_at(self,"60  CLUBS      /      6  REGIONS      /      2026",25,635,530,38,19,Color("#b9d1da"),S.NUMBER,CENTER)
-	S.panel_at(self,557,23,697,674,Color("#061422ee"),Color("#867653"),5)
-	S.fade(self,558,24,695,128,Color("#22475472"),Color("#13263600"))
-	S.panel_at(self,591,23,130,3,GOLD,Color.TRANSPARENT,0)
-	S.text_at(self,"Save slots",587,40,320,58,33,GOLD,S.title())
+	A.mark(self,"rule",49,45,144,5)
+	A.mark(self,"rule",401,45,144,5)
+	A.cap(self,"The midnight atlas",192,25,209,42,GOLD,CENTER,18)
+	A.words(self,"Rift Manager",10,62,584,76,55,LIGHT,S.title(3),CENTER)
+	A.mark(self,"compass",259,495,76,76)
+	A.mark(self,"rule",72,532,167,4)
+	A.mark(self,"rule",355,532,167,4)
+	A.cap(self,"60 CLUBS       /       6 REGIONS       /       2026",56,576,481,34,TEXT,CENTER,20)
+	A.mark(self,"corners",602,28,652,664,GOLD)
+	A.words(self,"Save slots",624,38,243,57,31,LIGHT,S.title())
 	if League.active_slot:
-		S.touch(self,"Export",pick_backup,796,44,110,48)
-		S.touch(self,"Save now",save_now,915,44,142,48,"save")
-		S.touch(self,"Back to club",show_page.bind("Overview"),1066,44,162,48,"arrow-left")
+		A.button(self,"Export",pick_backup,830,43,99,48)
+		A.button(self,"Save now",save_now,938,43,126,48,"save")
+		A.button(self,"Back to club",show_page.bind("Overview"),1072,43,159,48,"arrow-left")
 	else:
-		S.text_at(self,"5 CAREERS",1036,45,187,45,19,MUTED,S.NUMBER,HORIZONTAL_ALIGNMENT_RIGHT)
+		A.cap(self,"05     /     Careers",1001,45,226,39,BLUE,RIGHT,19)
 	var note="Choose a career or start a new one. Progress saves automatically."
-	var tone=MUTED
-	if League.active_slot: note="Slot %d autosaves. Save as creates a copy and switches to it." % League.active_slot
+	var ink=MUTED
+	if League.active_slot: note="Slot %d autosaves. Save as creates a copy and switches to it."%League.active_slot
 	if not slot_message.is_empty():
 		note=slot_message
-		tone=S.RED if slot_error else BLUE
+		ink=RED if slot_error else BLUE
 	if League.save_failed:
 		note="Unsaved changes. Retry saving or use Save as in an empty slot."
-		tone=S.RED
-	S.text_at(self,note,588,96,643,30,17,tone,S.BODY)
-	make_body(580,144,651,536)
-	body.add_theme_constant_override("separation",10)
+		ink=RED
+	A.words(self,note,624,94,608,32,18,ink,S.BODY)
+	A.mark(self,"rule",625,129,602,5)
+	A.strip(self,649,171,1,466,Color(GOLD,.47))
+	make_body(615,142,628,539,3)
 	var recent:int=League.Careers.last_played()
 	for slot in range(1,League.Careers.SLOT_COUNT+1):
 		var info:Dictionary=League.slot_preview(slot)
 		var playing:bool=slot==League.active_slot
 		var featured:bool=playing or (not League.active_slot and slot==recent and not info.is_empty())
-		var card=Panel.new()
-		card.custom_minimum_size.y=98
-		card.size_flags_horizontal=Control.SIZE_EXPAND_FILL
-		card.add_theme_stylebox_override("panel",S.box(Color("#112d3b") if featured else Color("#0d2031"),GOLD if featured else S.LINE,4,0,0))
-		body.add_child(card)
-		var accent:Color=GOLD if featured else (BLUE if not info.is_empty() else Color("#637f90"))
-		S.fade(card,1,1,317,96,Color(accent,.115),Color(accent,0),false)
-		S.panel_at(card,0,20,3,58,accent,Color.TRANSPARENT,0)
-		S.text_at(card,"%02d" % slot,6,16,58,65,34,accent,S.NUMBER,CENTER)
-		S.panel_at(card,65,19,1,60,Color("#345162"),Color.TRANSPARENT,0)
+		var card=sheet_row(104)
+		if not info.is_empty() or slot==confirm_delete:
+			A.mark(card,"ledger",5,3,620,97,GOLD if featured else BLUE,0,featured)
+		else:
+			S.fade(card,64,3,553,97,Color("#0b233ba9"),Color("#0c1a34b3"),false)
+			A.mark(card,"rule",75,98,532,3,Color("#8b7959"))
+		A.mark(card,"moon",8,25,52,52,GOLD if featured else Color("#c7c594"),slot-1)
 		if slot==confirm_delete:
-			S.text_at(card,"Delete slot %d?" % slot,82,11,214,36,23,S.RED)
-			S.text_at(card,"Also deletes its backup.",82,47,218,36,17,TEXT,S.BODY)
-			var remove=S.touch(card,"Delete permanently",delete_confirmed.bind(slot),302,22,204,54)
-			remove.add_theme_stylebox_override("normal",S.box(Color("#702f37"),Color("#e27974")))
-			S.touch(card,"Cancel",open_saves,518,22,116,54)
+			A.words(card,"Delete slot %d?"%slot,76,11,217,38,23,RED)
+			A.words(card,"Also deletes its backup.",76,51,214,35,17,TEXT,S.BODY)
+			A.button(card,"Delete permanently",delete_confirmed.bind(slot),281,25,214,54)
+			A.button(card,"Cancel",open_saves,501,25,106,54)
 			continue
 		if info.is_empty():
-			S.text_at(card,"Empty slot",87,23,210,50,22,Color("#a3bac7"),S.BODY)
-			var restore=S.touch(card,"Import",pick_backup.bind(slot),198 if League.active_slot else 326,22,107,54)
-			restore.add_theme_color_override("font_color",MUTED)
-			restore.add_theme_stylebox_override("normal",StyleBoxEmpty.new())
-			if League.active_slot: S.touch(card,"Save as",copy_to_slot.bind(slot),310,22,137,54,"copy")
-			var add=S.touch(card,"New career",start_slot.bind(slot),459,22,174,54,"plus",slot==1 and not League.active_slot)
-			if slot!=1 or League.active_slot:
-				add.add_theme_color_override("font_color",BLUE)
-				add.add_theme_color_override("icon_normal_color",BLUE)
+			A.cap(card,"Slot 0%d"%slot,76,13,100,34,BLUE)
+			A.words(card,"Empty",75,42,132,43,24,TEXT,S.title())
+			A.button(card,"Import",pick_backup.bind(slot),193 if League.active_slot else 326,26,102,52,"",false,true)
+			if League.active_slot: A.button(card,"Save as",copy_to_slot.bind(slot),298,26,127,52,"copy")
+			A.button(card,"New career",start_slot.bind(slot),433,26,173,52,"plus",slot==1 and not League.active_slot)
 			continue
 		if info.get("damaged",false):
-			S.text_at(card,"Unreadable save",85,9,404,37,22,S.RED)
-			S.text_at(card,"No valid backup for this slot.",85,47,406,35,18,MUTED)
+			A.words(card,"Unreadable save",80,9,377,38,22,RED)
+			A.words(card,"No valid backup for this slot.",80,48,355,35,17,MUTED,S.BODY)
 		else:
-			Crest.place(card,str(info.tag),76,20,57)
-			var badge="PLAYING" if playing else "LAST PLAYED"
-			var detail="%s   /   %d   /   %s   /   W%02d" % [info.region,int(info.year),info.stage,int(info.week)]
-			S.text_at(card,str(info.name),146,6,250,33,22,TEXT)
-			S.text_at(card,detail,146,37,263,25,16,MUTED,S.BODY)
-			var stamp="%d W  /  %d L" % [int(info.wins),int(info.losses)]
+			Crest.place(card,str(info.tag),69,21,55)
+			A.words(card,info.name,134,5,247,34,22,TEXT)
+			A.words(card,"%s   /   %d   /   %s   /   W%02d"%[info.region,int(info.year),info.stage,int(info.week)],135,38,254,25,16,MUTED,S.BODY)
+			var stamp="%d W  /  %d L"%[int(info.wins),int(info.losses)]
 			if info.backup: stamp+="    ·    BACKUP"
 			elif info.pending: stamp+="    ·    MATCH IN PROGRESS"
-			elif featured: stamp+="    ·    "+badge
+			elif featured: stamp+="    ·    "+("PLAYING" if playing else "LAST PLAYED")
 			else:
 				var when:int=int(info.modified)+int(Time.get_time_zone_from_system().bias)*60
 				stamp+="    ·    "+Time.get_datetime_string_from_unix_time(when,true).left(16)
-			S.text_at(card,stamp,146,61,270,27,16,accent,S.NUMBER)
-			S.touch(card,"Continue" if featured else "Load",play_slot.bind(slot),408,22,126,54,"",featured)
-		var erase=S.touch(card,"Delete",request_delete.bind(slot),540,22,101,54)
-		erase.add_theme_color_override("font_color",S.RED)
-		erase.add_theme_stylebox_override("normal",S.box(Color.TRANSPARENT,Color.TRANSPARENT,3,5,4))
+			A.words(card,stamp,135,62,251,26,17,GOLD if featured else BLUE,S.NUMBER)
+			A.button(card,"Continue" if featured else "Load",play_slot.bind(slot),392,26,126,52,"",featured)
+		var erase=A.button(card,"Delete",request_delete.bind(slot),520,26,95,52,"",false,true)
+		erase.get_node("Caption").add_theme_color_override("font_color",RED)
 
 func club_selection():
-	var filter=row(body)
-	label_for(filter,"Region",19,GOLD)
-	var options:Array=["All"]+League.REGIONS
-	select_box(filter,options,options.find(region_filter),func(index):
-		region_filter=str(options[index])
-		show_page("Choose club"))
-	expanding(filter)
-	label_for(filter,"2026 squads    /    Ratings and contract values are game estimates.",17,MUTED)
-	var grid=GridContainer.new()
-	grid.columns=3
-	grid.add_theme_constant_override("h_separation",12)
-	grid.add_theme_constant_override("v_separation",10)
-	body.add_child(grid)
+	A.button(self,"Back to saves",open_saves,29,25,190,50,"arrow-left")
+	A.words(self,"Choose your club",257,11,705,72,37,LIGHT,S.title(2),CENTER)
+	A.select(self,["All"]+League.REGIONS,(["All"]+League.REGIONS).find(region_filter),func(index):
+		region_filter=str((["All"]+League.REGIONS)[index])
+		show_page("Choose club"),1028,26,218,49)
+	A.cap(self,"New career    /    Slot 0%d"%target_slot,36,90,388,36,BLUE)
+	A.words(self,"2026 squads    /    Ratings and contract values are game estimates.",560,88,681,37,18,MUTED,S.BODY,RIGHT)
+	A.mark(self,"rule",34,130,1211,5)
+	make_body(30,145,1224,558,7)
+	var count:=0
+	var line:Control=null
 	for i in range(League.seed_rows.size()):
 		var t:Dictionary=League.seed_rows[i]
 		if region_filter!="All" and t.region!=region_filter: continue
-		var b=button_for(grid,"",new_game.bind(i))
-		b.custom_minimum_size=Vector2(385,94)
-		b.size_flags_horizontal=Control.SIZE_EXPAND_FILL
-		var color=S.team_color(t.tag)
-		S.fade(b,1,1,178,92,Color(color,.17),Color(color,0),false)
-		Crest.place(b,t.tag,13,11,72)
-		S.text_at(b,t.name,97,11,227,40,21,TEXT)
-		S.text_at(b,t.region+"   /   "+t.tag,98,48,210,30,19,color,S.NUMBER)
-		S.text_at(b,str(int(t.base)),322,8,56,47,34,GOLD,S.NUMBER,HORIZONTAL_ALIGNMENT_CENTER)
-		S.text_at(b,"OVR",322,52,56,25,16,MUTED,S.NUMBER,HORIZONTAL_ALIGNMENT_CENTER)
-	if League.seed_rows.is_empty(): label_for(body,"Roster data could not be loaded.",23,S.RED)
+		if count%3==0: line=sheet_row(104)
+		var colour=S.team_color(t.tag)
+		var club=A.blank(line,new_game.bind(i),406*(count%3),2,398,99)
+		A.mark(club,"ledger",0,0,398,98,colour)
+		A.mark(club,"seal",2,12,75,75,GOLD)
+		Crest.place(club,t.tag,9,18,61)
+		A.words(club,t.name,89,13,228,41,21,TEXT)
+		A.cap(club,t.region+"   /   "+t.tag,90,54,213,30,colour,HORIZONTAL_ALIGNMENT_LEFT,18)
+		A.words(club,str(int(t.base)),322,11,54,49,35,LIGHT,S.NUMBER,CENTER)
+		A.cap(club,"OVR",323,54,52,24,GOLD,CENTER,16)
+		count+=1
+	if count==0: label_bar("Roster data could not be loaded.")
 
 func new_game(index:int):
 	if League.fresh(index,target_slot):
@@ -360,93 +334,84 @@ func new_game(index:int):
 		open_saves("Could not start this career. Check free space and choose an empty slot.",true)
 
 func overview():
-	var t:Dictionary=League.team()
-	var opp:int=League.next_opponent()
-	var top=S.panel_at(self,26,151,798,233,Color("#081c2c"),Color("#73664d"))
-	# Distant sky, tinted ends and centred team marks.
-	var vista=AtlasTexture.new()
-	vista.atlas=S.CITADEL
-	vista.region=Rect2(583,304,1085,317)
-	S.picture(top,vista,1,1,796,231)
-	S.panel_at(top,1,1,796,231,Color("#071423b6"),Color.TRANSPARENT,0)
-	S.fade(top,0,0,798,233,Color("#05142419"),Color("#05121ffa"))
-	S.text_at(top,"NEXT MATCH    /    "+str(League.data.stage).to_upper(),24,9,364,27,17,GOLD,S.NUMBER)
-	if League.data.stage=="Offseason" or opp<0:
-		S.text_at(top,"Season complete" if League.data.stage=="Offseason" else "No fixture this week",24,54,738,69,34,TEXT,S.title())
-		if League.data.stage=="Offseason":
-			S.touch(top,"Start next season",func():
+	var t:=League.team()
+	var opp:=League.next_opponent()
+	if opp>=0 and League.data.stage!="Offseason":
+		A.cap(self,"Next fixture",230,87,172,34,GOLD,HORIZONTAL_ALIGNMENT_LEFT,20)
+		var tactics_link=A.blank(self,show_page.bind("Tactics"),396,74,221,54)
+		A.words(tactics_link,League.PLANS[League.active_plan()],4,11,178,34,18,BLUE,S.BOLD,RIGHT)
+		S.picture(tactics_link,S.icon("route"),192,19,18,18,BLUE)
+		var rival:Dictionary=League.data.teams[opp]
+		for i in range(2):
+			var team:Dictionary=t if i==0 else rival
+			var y:int=127+i*80
+			var color:Color=S.team_color(team.tag)
+			S.fade(self,228,y,360,61,Color(color,.115),Color(color,0),false)
+			Crest.place(self,team.tag,234,y-1,62)
+			A.words(self,team.name,306,y-2,312,39,26,TEXT)
+			A.cap(self,"%d W    /    %d L     ·     %s"%[int(team.wins),int(team.losses),str(team.region)],307,y+33,282,27,color,HORIZONTAL_ALIGNMENT_LEFT,17)
+		A.mark(self,"rule",233,196,157,3)
+		A.words(self,"VS",394,181,50,31,16,LIGHT,S.title(),CENTER)
+		A.mark(self,"rule",446,196,148,3)
+		A.button(self,"Resume match" if not League.data.pending.is_empty() else "Watch 3D match",watch,225,285,219,57,"play",true)
+		A.button(self,"Instant result",instant,452,285,182,57,"zap")
+	else:
+		var ended:bool=League.data.stage=="Offseason"
+		A.cap(self,str(League.data.stage),229,104,371,35,BLUE)
+		A.words(self,"Season complete" if ended else "No fixture this week",227,141,394,64,32,LIGHT,S.title())
+		if ended:
+			if not League.data.champions.is_empty():
+				var champ:Dictionary=League.data.champions.back()
+				A.words(self,"Champions    /    "+str(League.data.teams[int(champ.team)].name),229,204,388,39,21,TEXT)
+			A.button(self,"Start next season",func():
 				League.new_season()
 				last_message="New season and academy intake."
-				show_page("Overview"),24,158,246,54,"calendar-days",true)
+				show_page("Overview"),226,268,277,59,"calendar-days",true)
 		else:
-			S.touch(top,"Advance week",func():
+			A.button(self,"Advance week",func():
 				League.settle_week()
 				last_message="Week completed."
-				show_page("Overview"),24,158,246,54,"chevron-right",true)
-	else:
-		var rival:Dictionary=League.data.teams[opp]
-		S.text_at(top,League.PLANS[League.active_plan()],443,9,328,27,18,BLUE,S.BOLD,HORIZONTAL_ALIGNMENT_RIGHT)
-		Crest.place(top,t.tag,26,48,92)
-		Crest.place(top,rival.tag,679,48,92)
-		S.text_at(top,t.name,134,48,226,49,26,TEXT,S.BOLD)
-		S.text_at(top,rival.name,435,48,229,49,26,TEXT,S.BOLD,HORIZONTAL_ALIGNMENT_RIGHT)
-		S.text_at(top,"%dW   %dL    •    %s" % [int(t.wins),int(t.losses),t.region],135,97,223,32,20,S.team_color(t.tag),S.NUMBER)
-		S.text_at(top,"%s    •    %dW   %dL" % [rival.region,int(rival.wins),int(rival.losses)],424,97,240,32,20,S.team_color(rival.tag),S.NUMBER,HORIZONTAL_ALIGNMENT_RIGHT)
-		S.text_at(top,"VS",350,52,98,68,33,GOLD,S.title(),HORIZONTAL_ALIGNMENT_CENTER)
-		S.touch(top,"Resume match" if not League.data.pending.is_empty() else "Watch 3D match",watch,24,157,391,55,"play",true)
-		S.touch(top,"Instant result",instant,427,157,347,55,"zap")
-
-	var season=S.panel_at(self,838,151,416,233)
-	S.fade(season,1,1,414,109,Color("#17445488"),Color("#17445400"))
-	S.picture(season,S.icon("trophy"),21,20,24,24,GOLD)
-	S.text_at(season,"SEASON RECORD",58,12,240,38,20,GOLD,S.NUMBER)
-	var rank=League.standings(str(t.region)).find(int(League.data.club))+1
-	for i in range(3):
-		var x:int=14+131*i
-		if i>0: S.panel_at(season,x-3,72,1,82,S.LINE,Color.TRANSPARENT,0)
-		var value=["#%d"%rank,str(int(t.wins)),str(int(t.losses))][i]
-		S.text_at(season,value,x,51,121,74,55,[GOLD,BLUE,TEXT][i],S.NUMBER,HORIZONTAL_ALIGNMENT_CENTER)
-		S.text_at(season,["RANK","WINS","LOSSES"][i],x,124,121,28,17,MUTED,S.NUMBER,HORIZONTAL_ALIGNMENT_CENTER)
-	var played:int=int(t.wins)+int(t.losses)
-	var pct:float=float(t.wins)/maxi(played,1)
-	S.panel_at(season,25,168,366,5,S.LINE,Color.TRANSPARENT,2)
-	if pct>0: S.panel_at(season,25,168,366*pct,5,BLUE,Color.TRANSPARENT,2)
-	var detail="Win rate   %.1f%%" % (pct*100.0)
-	if not League.data.champions.is_empty():
-		var champ:Dictionary=League.data.champions.back()
-		detail+="     /     Champions   "+str(League.data.teams[int(champ.team)].tag)
-	S.text_at(season,detail,25,182,368,34,18,MUTED,S.BODY)
-	S.text_at(self,"Starting five",27,392,325,46,26,GOLD,S.title())
-	var drafted:=League.preview_draft()
-	if not drafted.is_empty():
-		S.picture(self,S.icon("layers"),275,405,21,21,BLUE)
-		S.text_at(self,"AUTO DRAFT" if League.data.pending.is_empty() else "LOCKED PICKS",305,395,324,39,18,BLUE,S.NUMBER)
-	S.text_at(self,"TAP A PLAYER FOR PROFILE",815,395,437,39,16,MUTED,S.NUMBER,HORIZONTAL_ALIGNMENT_RIGHT)
+				show_page("Overview"),226,260,261,59,"chevron-right",true)
+	var rank:=League.standings(str(t.region)).find(int(League.data.club))+1
+	var percentage:float=float(t.wins)/maxi(1,int(t.wins)+int(t.losses))
+	var dial=A.blank(self,show_page.bind("Standings"),1073,222,178,178)
+	A.mark(dial,"rank",0,0,178,178,GOLD,0,false,percentage)
+	A.mark(dial,"orbit",0,0,178,178)
+	A.cap(dial,str(t.region)+" RANK",32,34,114,25,LIGHT,CENTER)
+	A.words(dial,"#%d"%rank,17,50,144,63,46,TEXT,S.title(),CENTER)
+	A.cap(dial,"%.0f%% WON"%(100*percentage),31,109,116,29,BLUE,CENTER,18)
+	A.cap(self,"Starting five",230,350,137,37,LIGHT,HORIZONTAL_ALIGNMENT_LEFT,20)
+	A.mark(self,"rule",370,366,47,3)
+	var lock:bool=not League.data.pending.is_empty()
+	var pick_note:="Preferred picks" if picks.is_empty() else ("Locked picks" if lock else "Auto draft")
+	A.cap(self,pick_note,432,351,192,35,BLUE,HORIZONTAL_ALIGNMENT_LEFT,17)
+	var anchors:Array=[]
+	for i in range(5): anchors.append(Vector2(327+205*i,[411,395,381,395,411][i]))
+	A.mark(self,"thread",0,0,1280,627,GOLD,0,false,0,anchors)
 	for role in range(5):
 		var player_id:int=int(t.roster[role])
 		var p:Dictionary=League.player(player_id)
-		var b=S.touch(self,"",profile.bind(player_id),26+248*role,444,236,190)
-		var role_tone:Color=S.ROLES[role]
-		S.role_art(b,role,1,1,234,126)
-		S.fade(b,1,1,234,126,Color("#040e1800"),Color("#040e18c4"))
-		S.panel_at(b,1,1,62,29,Color("#04121ded"),Color.TRANSPARENT,0)
-		S.text_at(b,League.ROLES[role],3,1,57,28,18,role_tone,S.NUMBER,HORIZONTAL_ALIGNMENT_CENTER)
-		S.panel_at(b,1,125,234,2,role_tone,Color.TRANSPARENT,0)
-		S.text_at(b,p.name,12,83,195,40,27,TEXT)
-		var pick:String=drafted[role] if not drafted.is_empty() else p.champion
-		S.text_at(b,pick,12,134,125,24,18,TEXT)
-		S.text_at(b,League.Champions.style(role,pick),12,157,120,23,16,role_tone,S.BODY)
-		S.text_at(b,"%d OVR" % League.overall(p),137,130,85,29,21,GOLD,S.NUMBER,HORIZONTAL_ALIGNMENT_RIGHT)
-		S.text_at(b,"%d POT" % int(p.potential),137,155,85,25,17,MUTED,S.NUMBER,HORIZONTAL_ALIGNMENT_RIGHT)
-	var report=button_for(self,"",training_report)
-	report.position=Vector2(26,650)
-	report.size=Vector2(1228,54)
-	S.picture(report,S.icon("chart-no-axes-combined"),16,15,24,24,BLUE)
-	S.text_at(report,"TRAINING REPORT",52,7,164,40,18,BLUE,S.NUMBER)
-	var training_notes:Array=League.data.last_training
-	var line="No new improvements this week." if training_notes.is_empty() else "     •     ".join(training_notes)
-	S.text_at(report,line,222,6,950,42,18,TEXT,S.BODY)
-	S.picture(report,S.icon("chevron-right"),1188,14,24,24,MUTED)
+		var pick:String=picks[role] if not picks.is_empty() else p.champion
+		var b=A.blank(self,profile.bind(player_id),anchors[role].x-99,anchors[role].y+14,198,219)
+		var tint:Color=A.ROLE[role]
+		A.mark(b,"charm",0,0,198,219,tint,role)
+		A.mark(b,"flag",66,97,66,23,INK)
+		A.cap(b,League.ROLES[role],66,96,66,25,tint,CENTER,16)
+		A.words(b,p.name,19,119,160,29,24,TEXT,S.BOLD,CENTER)
+		A.words(b,"%s  ·  %s"%[pick,League.Champions.style(role,pick)],14,147,170,24,16,tint,S.BODY,CENTER)
+		A.cap(b,"%d OVR"%League.overall(p),23,172,73,28,LIGHT,CENTER,20)
+		A.strip(b,99,178,1,16,Color("#6c6d66"))
+		A.cap(b,"%d POT"%int(p.potential),103,172,73,28,MUTED,CENTER,18)
+	var report=A.blank(self,training_report,224,651,1028,55)
+	A.mark(report,"flag",0,0,1028,54,Color("#081c36f9"))
+	S.picture(report,S.icon("chart-no-axes-combined"),23,15,23,23,GOLD)
+	A.cap(report,"Training",58,7,111,39,LIGHT,HORIZONTAL_ALIGNMENT_LEFT,19)
+	A.strip(report,150,15,1,24,A.LINE)
+	var updates:Array=League.data.last_training
+	var summary:String="No new improvements this week." if updates.is_empty() else str(updates[0])
+	A.words(report,summary,173,6,685,41,20,TEXT,S.BODY)
+	if updates.size()>1: A.words(report,"+%d more"%(updates.size()-1),868,6,94,41,18,BLUE,S.BOLD,RIGHT)
+	S.picture(report,S.icon("chevron-right"),979,16,20,20,GOLD)
 
 func training_report():
 	show_page("Training")
@@ -463,78 +428,117 @@ func instant():
 	League.finish_pending()
 	show_page("History")
 
-func table_row(h:int,edge:Color=S.LINE)->Panel:
-	var panel=Panel.new()
-	panel.custom_minimum_size=Vector2(1190,h)
-	panel.add_theme_stylebox_override("panel",S.box(PANEL,edge,4,0,0))
-	body.add_child(panel)
-	return panel
-
 func player_row(id:int,mode:String):
 	var p:Dictionary=League.player(id)
-	var role=int(p.role)
-	var color:Color=S.ROLES[role]
-	var lock=not League.data.pending.is_empty()
-	var line=table_row(78)
-	S.fade(line,1,1,316,76,Color(color,.12),Color(color,0),false)
-	var open=S.touch(line,"",profile.bind(id),1,1,316,76)
-	open.add_theme_stylebox_override("normal",StyleBoxEmpty.new())
-	S.role_art(open,role,0,0,70,76)
-	S.text_at(open,p.name,87,5,205,36,22,TEXT)
-	var tag:String=League.ROLES[role]+"   /   "+p.champion
-	if mode=="Starter" and League.next_opponent()>=0:
-		tag=League.ROLES[role]+"   /   "+League.preview_draft()[role]
-	S.text_at(open,tag,87,41,207,27,17,color,S.BODY)
-	S.picture(open,S.icon("chevron-right"),287,28,21,21,MUTED)
+	var role:=int(p.role)
+	var color:Color=A.ROLE[role]
+	var locked:bool=not League.data.pending.is_empty()
+	var line=sheet_row(96)
+	A.mark(line,"ledger",0,2,1016,91,color)
+	var open=A.blank(line,profile.bind(id),0,1,347,92)
+	A.mark(open,"mask",4,7,78,78,color,role)
+	var pick:String=picks[role] if mode=="Starter" and not picks.is_empty() else p.champion
+	A.words(open,p.name,99,9,175,38,23,TEXT)
+	A.words(open,League.ROLES[role]+"  /  "+pick,100,47,181,31,17,color,S.BODY)
+	S.picture(open,S.icon("chevron-right"),260,33,20,20,color)
 	for n in range(2):
-		var x=328+78*n
-		var amount=League.overall(p) if n==0 else int(p.potential)
-		S.text_at(line,str(amount),x,6,66,38,28,GOLD if n==0 else BLUE,S.NUMBER,HORIZONTAL_ALIGNMENT_CENTER)
-		S.text_at(line,"OVR" if n==0 else "POT",x,41,66,26,15,MUTED,S.NUMBER,HORIZONTAL_ALIGNMENT_CENTER)
-	S.panel_at(line,496,14,1,50,S.LINE,Color.TRANSPARENT,0)
+		var x:int=283+68*n
+		var amount:=League.overall(p) if n==0 else int(p.potential)
+		A.words(line,str(amount),x,9,64,43,32,LIGHT if n==0 else BLUE,S.NUMBER,CENTER)
+		A.cap(line,"OVR" if n==0 else "POT",x,50,64,26,MUTED,CENTER,16)
+	A.strip(line,430,19,1,56,A.LINE)
 	if mode=="Training":
-		S.text_at(line,p.trainer,521,8,232,31,18,TEXT)
-		S.text_at(line,"Age %d" % int(p.age),521,38,234,28,17,MUTED,S.BODY)
+		A.words(line,p.trainer,451,14,191,31,18,TEXT)
+		A.words(line,"Age %d"%int(p.age),452,47,191,28,17,MUTED,S.BODY)
 		var skills:Array=League.COMMON+League.SPECIAL[role]
-		var select=select_box(line,skills,skills.find(p.training),func(i):
+		var select=A.select(line,skills,skills.find(p.training),func(i):
 			p.training=skills[i]
 			League.save_game()
-			show_page("Training"))
-		select.position=Vector2(772,14)
-		select.size=Vector2(285,50)
-		select.disabled=lock
-		S.text_at(line,"%d" % int(p.ratings[p.training]),1092,9,92,55,31,color,S.NUMBER,HORIZONTAL_ALIGNMENT_CENTER)
+			remember_scroll()
+			show_page("Training"),647,21,257,52)
+		select.disabled=locked
+		A.words(line,"%d"%int(p.ratings[p.training]),910,15,85,56,31,color,S.NUMBER,CENTER)
 		return
-	S.text_at(line,"$%s / yr" % format_number(int(p.salary)),519,8,238,30,19,TEXT)
-	var years="%d yr%s left" % [int(p.years),"" if int(p.years)==1 else "s"]
-	var terms="2-year deal" if mode=="Market" else years
-	S.text_at(line,"Age %d    /    %s" % [int(p.age),terms],519,39,227,26,17,MUTED,S.BODY)
-	if mode=="Market":
-		S.text_at(line,p.trainer,754,14,194,50,18,color)
-		S.touch(line,"Sign   $%s" % format_number(int(p.salary)*2/10),action.bind("sign",id),957,13,228,52,"plus").disabled=lock
+	A.words(line,"$%s / yr"%format_number(int(p.salary)),449,14,188,30,19,TEXT)
+	var terms:String="%d yr%s left"%[int(p.years),"" if int(p.years)==1 else "s"]
+	A.words(line,"Age %d    /    %s"%[int(p.age),terms],450,46,183,26,17,MUTED,S.BODY)
+	if mode=="Bench":
+		A.disable(A.button(line,"Start",action.bind("promote",id),646,21,94,52,"",true),locked)
+		A.disable(A.button(line,"Release",action.bind("release",id),742,21,113,52,"",false,true),locked)
+		line.get_child(-1).get_node("Caption").add_theme_color_override("font_color",RED)
 	else:
-		if mode=="Bench":
-			S.touch(line,"Start",action.bind("promote",id),764,13,112,52,"arrow-up-right").disabled=lock
-			S.touch(line,"Release",action.bind("release",id),887,13,138,52).disabled=lock
-		else:
-			S.text_at(line,p.trainer,764,13,230,51,18,color)
-		S.touch(line,"Extend",action.bind("renew",id),1039,13,147,52,"calendar-days").disabled=lock
+		A.words(line,p.trainer,648,19,199,57,18,color)
+	A.disable(A.button(line,"Extend",action.bind("renew",id),861,21,130,52,"calendar-days"),locked)
 
 func squad():
-	var h=row(body)
-	label_for(h,"Starting lineup",28,GOLD).add_theme_font_override("font",S.title())
-	expanding(h)
-	label_for(h,"%d / 5 reserves" % League.team().bench.size(),18,MUTED)
+	heading("Squad","5 starters      /      %d of 5 reserves"%League.team().bench.size())
+	make_body(226,144,1032,562,6)
 	for raw in League.team().roster: player_row(int(raw),"Starter")
 	if not League.team().bench.is_empty():
-		label_for(body,"Reserves",22,GOLD)
+		label_bar("Reserves")
 		for raw in League.team().bench: player_row(int(raw),"Bench")
+
+func market(academy:bool):
+	heading("Academy intake" if academy else "Free agents")
+	var options:Array=["All roles"]+League.ROLES
+	A.select(self,options,market_role+1,func(index):
+		market_role=index-1
+		show_page(page),824 if academy else 1038,81,210,49)
+	if academy:
+		var b=A.button(self,"Reroll intake",func():
+			last_message=League.reroll_youth()
+			show_page(page),1045,81,202,49,"refresh-cw")
+		A.disable(b,bool(League.data.rerolled) or not League.data.pending.is_empty() or League.data.youth.size()<8)
+	var ids:Array=League.data.youth if academy else League.data.market
+	var sorted:Array=ids.duplicate()
+	sorted.sort_custom(func(a,b): return League.overall(League.player(int(a)))>League.overall(League.player(int(b))))
+	make_body(222,141,1037,570,6)
+	var line:Control=null
+	var displayed:=0
+	for raw in sorted:
+		var id:int=int(raw)
+		var p:=League.player(id)
+		var role:=int(p.role)
+		if market_role>=0 and role!=market_role: continue
+		if displayed%4==0: line=sheet_row(278)
+		var x:int=256*(displayed%4)
+		var color:Color=A.ROLE[role]
+		var ticket=A.blank(line,profile.bind(id),x,0,248,275)
+		A.strip(ticket,7,6,234,261,Color("#081a32f7"))
+		A.mark(ticket,"corners",8,7,232,258,color)
+		S.fade(ticket,10,9,228,129,Color(color,.17),Color(color,0))
+		A.mark(ticket,"mask",81,9,86,86,color,role)
+		A.cap(ticket,"OVR",18,16,56,25,MUTED,CENTER,16)
+		A.words(ticket,str(League.overall(p)),14,34,64,46,33,LIGHT,S.NUMBER,CENTER)
+		A.cap(ticket,"POT",174,16,56,25,MUTED,CENTER,16)
+		A.words(ticket,str(int(p.potential)),170,34,64,46,33,BLUE,S.NUMBER,CENTER)
+		A.words(ticket,p.name,18,96,212,29,23,TEXT,S.BOLD,CENTER)
+		A.cap(ticket,"%s    /    Age %d    /    %s"%[League.ROLES[role],int(p.age),str(p.champion)],15,126,218,25,color,CENTER,16)
+		A.words(ticket,p.trainer,17,150,214,25,17,TEXT,S.BODY,CENTER)
+		A.words(ticket,"$%s / yr    ·    2 yrs"%format_number(int(p.salary)),15,176,218,28,17,MUTED,S.BODY,CENTER)
+		var sign=A.button(line,"Sign   $%s"%format_number(int(p.salary)*2/10),action.bind("sign",id),x+19,209,210,49,"plus")
+		A.disable(sign,not League.data.pending.is_empty())
+		displayed+=1
+	if not displayed: label_bar("No players available in this role.")
+
+func training():
+	heading("Training","Choose an attribute to develop each week.")
+	make_body(226,140,1032,563)
+	if not League.data.last_training.is_empty():
+		label_bar("Training report")
+		for report in League.data.last_training:
+			var note=sheet_row(34)
+			A.mark(note,"rule",5,15,29,4,BLUE)
+			A.words(note,report,53,0,940,32,19,BLUE)
+	label_bar("Development")
+	for raw in League.team().roster+League.team().bench: player_row(int(raw),"Training")
 
 func action(kind:String,id:int):
 	if not League.data.pending.is_empty():
 		last_message="Finish the current match first."
 		show_page(page)
 		return
+	remember_scroll()
 	match kind:
 		"sign": last_message=League.sign(id)
 		"promote": last_message=League.promote(id)
@@ -544,60 +548,67 @@ func action(kind:String,id:int):
 
 func modal()->Panel:
 	var shade=ColorRect.new()
-	shade.color=Color("#010710da")
+	shade.color=Color("#010710e8")
 	shade.mouse_filter=Control.MOUSE_FILTER_STOP
 	S.pos(self,shade,0,0,1280,720)
-	var sheet=S.panel_at(shade,72,57,1136,606,Color("#091a29"),Color("#907646"),5)
+	var sheet=S.panel_at(shade,72,48,1136,623,Color("#091932"),Color("#a87d45"),1)
 	sheet.mouse_filter=Control.MOUSE_FILTER_STOP
-	S.touch(sheet,"Close",shade.queue_free,975,20,136,47,"x")
+	A.mark(sheet,"corners",0,0,1136,623)
+	A.button(sheet,"Close",shade.queue_free,975,20,136,47,"x")
 	return sheet
 
 func profile(id:int):
 	var p:Dictionary=League.player(id)
-	var role=int(p.role)
-	var color:Color=S.ROLES[role]
+	var role:=int(p.role)
+	var color:Color=A.ROLE[role]
 	var sheet=modal()
-	S.role_art(sheet,role,2,2,274,602)
-	S.fade(sheet,2,203,274,401,Color("#030a1700"),Color("#030a17fc"))
-	S.text_at(sheet,League.ROLES[role]+"   /   AGE %d" % int(p.age),20,396,239,34,21,color,S.NUMBER)
-	S.text_at(sheet,p.name,20,433,241,51,32,TEXT)
-	S.text_at(sheet,"%d OVR     /     %d POT" % [League.overall(p),int(p.potential)],20,489,242,43,26,GOLD,S.NUMBER)
-	S.text_at(sheet,p.trainer,20,543,242,37,19,TEXT)
-	S.text_at(sheet,"Player profile",306,13,424,53,28,GOLD,S.title())
+	A.totem(sheet,role,2,2,274,619)
+	S.fade(sheet,2,273,274,348,Color("#04132900"),Color("#040e22ff"))
+	A.strip(sheet,2,412,274,209,Color("#05112dbb"))
+	A.mark(sheet,"corners",9,10,260,602,LIGHT)
+	A.cap(sheet,League.ROLES[role]+"    /    AGE %d"%int(p.age),20,418,238,32,color,CENTER,19)
+	A.words(sheet,p.name,19,450,239,50,32,TEXT,S.BOLD,CENTER)
+	A.cap(sheet,"%d OVR     /     %d POT"%[League.overall(p),int(p.potential)],19,502,238,42,LIGHT,CENTER,25)
+	A.words(sheet,p.trainer,15,548,246,39,19,TEXT,S.BODY,CENTER)
+	A.words(sheet,"Player profile",306,13,426,53,28,LIGHT,S.title(2))
 	if int(p.team)==int(League.data.club) or League.data.market.has(id) or League.data.youth.has(id):
-		S.touch(sheet,"Edit nickname",edit_name.bind(id),768,20,190,47)
-	var terms="2-year deal" if int(p.team)<0 else "%d year%s left" % [int(p.years),"" if int(p.years)==1 else "s"]
-	S.text_at(sheet,"$%s per year    /    %s" % [format_number(int(p.salary)),terms],307,66,756,33,19,MUTED,S.BODY)
+		A.button(sheet,"Edit nickname",edit_name.bind(id),768,20,191,47)
+	var terms="2-year deal" if int(p.team)<0 else "%d year%s left"%[int(p.years),"" if int(p.years)==1 else "s"]
+	A.words(sheet,"$%s per year    /    %s"%[format_number(int(p.salary)),terms],307,65,758,35,19,MUTED,S.BODY)
 	var stat:Dictionary=p.stats
-	S.panel_at(sheet,307,115,801,61,S.CARD)
+	A.mark(sheet,"rule",311,107,792,4)
+	var numbers=[stat.games,stat.kills,stat.deaths,stat.assists,stat.cs,stat.wards]
+	for i in range(6):
+		var x:int=305+i*134
+		var caption:String=["Games","Kills","Deaths","Assists","CS","Wards"][i]
+		A.words(sheet,str(int(numbers[i])),x,111,126,40,28,BLUE if i in [1,3] else TEXT,S.NUMBER,CENTER)
+		A.cap(sheet,caption,x,148,126,24,MUTED,CENTER,16)
+		if i: A.strip(sheet,x-4,122,1,42,A.LINE)
+	A.mark(sheet,"rule",311,175,792,4)
 	for i in range(2):
 		var keys:Array=League.COMMON if not i else League.SPECIAL[role]
 		var x:int=306+i*411
-		S.text_at(sheet,"CORE ATTRIBUTES" if not i else "ROLE ATTRIBUTES",x,189,380,36,20,color if i else GOLD,S.NUMBER)
+		A.cap(sheet,"Core attributes" if not i else "Role attributes",x,189,380,34,color if i else GOLD,HORIZONTAL_ALIGNMENT_LEFT,20)
 		for j in range(keys.size()):
 			var k:String=keys[j]
 			var score=int(p.ratings[k])
-			var y:int=234+j*33
-			S.text_at(sheet,k,x,y,191,28,17,TEXT,S.BODY)
-			S.panel_at(sheet,x+194,y+11,137,6,S.LINE,Color.TRANSPARENT,2)
-			S.panel_at(sheet,x+194,y+11,137*score/100.0,6,color if i else GOLD,Color.TRANSPARENT,2)
-			S.text_at(sheet,str(score),x+342,y-2,40,31,20,TEXT,S.NUMBER,HORIZONTAL_ALIGNMENT_RIGHT)
-	S.text_at(sheet,"%d games    /    %d kills    /    %d deaths    /    %d assists    /    %d CS    /    %d wards" % [int(stat.games),int(stat.kills),int(stat.deaths),int(stat.assists),int(stat.cs),int(stat.wards)],318,124,778,42,19,TEXT,S.BOLD,HORIZONTAL_ALIGNMENT_CENTER)
-	if int(p.team)==int(League.data.club) and League.data.pending.is_empty():
-		S.text_at(sheet,"TRAINING",307,505,229,28,16,MUTED,S.NUMBER)
-		var pick:String=p.champion
-		var starting:bool=int(League.team().roster[role])==id and League.next_opponent()>=0
-		if starting: pick=League.preview_draft()[role]
-		S.text_at(sheet,"AUTO DRAFT" if starting else "PREFERRED CHAMPION",714,505,357,28,16,MUTED,S.NUMBER)
-		S.text_at(sheet,pick+"    /    "+League.Champions.style(role,pick),714,535,383,50,21,color)
+			var y:int=231+j*33
+			A.words(sheet,k,x,y,191,28,18,TEXT,S.BODY)
+			A.mark(sheet,"gauge",x+194,y+4,137,19,color if i else GOLD,0,false,score/100.0)
+			A.words(sheet,str(score),x+343,y-2,42,31,20,TEXT,S.NUMBER,RIGHT)
+	A.mark(sheet,"rule",312,500,784,4)
+	var own:bool=int(p.team)==int(League.data.club)
+	var starting:bool=own and int(League.team().roster[role])==id and not picks.is_empty()
+	var pick:String=picks[role] if starting else p.champion
+	if own and League.data.pending.is_empty():
+		A.cap(sheet,"Training",307,511,226,28,MUTED)
 		var skills:Array=League.COMMON+League.SPECIAL[role]
-		var train=select_box(sheet,skills,skills.find(p.training),func(i):
+		A.select(sheet,skills,skills.find(p.training),func(i):
 			p.training=skills[i]
-			League.save_game())
-		train.position=Vector2(307,535)
-		train.size=Vector2(379,50)
-	else:
-		S.text_at(sheet,"Preferred pick    /    "+str(p.champion)+"    /    "+League.Champions.style(role,p.champion),307,519,795,49,21,color)
+			League.save_game(),307,542,370,52)
+	var left:int=714 if own and League.data.pending.is_empty() else 307
+	A.cap(sheet,"Auto draft" if starting else "Preferred champion",left,511,368,28,MUTED)
+	A.words(sheet,pick+"    /    "+League.Champions.style(role,pick),left,544,362,49,21,color)
 
 func edit_name(id:int):
 	var p:=League.player(id)
@@ -608,10 +619,10 @@ func edit_name(id:int):
 	# Keep all input and actions above the landscape keyboard.
 	var panel=S.panel_at(shade,254,36,772,235,Color("#0c1b2b"),Color("#bd9d67"),6)
 	panel.mouse_filter=Control.MOUSE_FILTER_STOP
-	S.role_art(panel,int(p.role),2,2,146,231)
+	A.totem(panel,int(p.role),2,2,146,231)
 	S.fade(panel,2,116,146,117,Color("#04101a00"),Color("#04101af8"))
-	S.text_at(panel,League.ROLES[int(p.role)],13,184,121,37,23,S.ROLES[int(p.role)],S.NUMBER,HORIZONTAL_ALIGNMENT_CENTER)
-	S.text_at(panel,"Edit nickname",174,13,456,46,26,GOLD,S.title())
+	A.words(panel,League.ROLES[int(p.role)],13,184,121,37,23,A.ROLE[int(p.role)],S.NUMBER,HORIZONTAL_ALIGNMENT_CENTER)
+	A.words(panel,"Edit nickname",174,13,456,46,26,GOLD,S.title())
 	var entry=LineEdit.new()
 	entry.text=p.name
 	entry.max_length=16
@@ -620,187 +631,182 @@ func edit_name(id:int):
 	entry.add_theme_font_size_override("font_size",25)
 	entry.add_theme_color_override("font_color",TEXT)
 	entry.add_theme_color_override("caret_color",BLUE)
-	entry.add_theme_stylebox_override("normal",S.box(S.CARD,S.LINE))
+	entry.add_theme_stylebox_override("normal",S.box(A.CARD,A.LINE))
 	entry.add_theme_stylebox_override("focus",S.box(Color.TRANSPARENT,BLUE))
 	S.pos(panel,entry,176,68,567,55)
-	var note=S.text_at(panel,"Use a unique nickname of up to 16 characters.",176,125,560,35,17,MUTED,S.BODY)
+	var note=A.words(panel,"Use a unique nickname of up to 16 characters.",176,125,560,35,17,MUTED,S.BODY)
 	var apply=func():
 		var error:=League.rename_player(id,entry.text)
 		if not error.is_empty():
 			note.text=error
-			note.add_theme_color_override("font_color",S.RED)
+			note.add_theme_color_override("font_color",RED)
 			return
 		last_message="Nickname updated to "+str(p.name)+"."
 		entry.release_focus()
+		remember_scroll()
 		show_page(page)
 		profile(id)
-	S.touch(panel,"Cancel",shade.queue_free,348,166,154,49)
-	S.touch(panel,"Save nickname",apply,516,166,226,49,"check",true)
+	A.button(panel,"Cancel",shade.queue_free,348,166,154,49)
+	A.button(panel,"Save nickname",apply,516,166,226,49,"check",true)
 	entry.text_submitted.connect(func(_value): apply.call())
 	entry.grab_focus()
 	entry.select_all()
 
-func market(academy:bool):
-	var filters=row(body)
-	label_for(filters,"Academy intake" if academy else "Free agents",27,GOLD).add_theme_font_override("font",S.title())
-	expanding(filters)
-	var options:Array=["All roles"]+League.ROLES
-	select_box(filters,options,market_role+1,func(index):
-		market_role=index-1
-		show_page(page))
-	if academy:
-		var b=button_for(filters,"Reroll intake",func():
-			last_message=League.reroll_youth()
-			show_page(page))
-		S.action(b,"refresh-cw")
-		b.disabled=bool(League.data.rerolled) or not League.data.pending.is_empty() or League.data.youth.size()<8
-	var ids:Array=League.data.youth if academy else League.data.market
-	var sorted:Array=ids.duplicate()
-	sorted.sort_custom(func(a,b): return League.overall(League.player(int(a)))>League.overall(League.player(int(b))))
-	var displayed=0
-	for raw in sorted:
-		var id:int=int(raw)
-		if market_role>=0 and int(League.player(id).role)!=market_role: continue
-		player_row(id,"Market")
-		displayed+=1
-	if not displayed: label_for(body,"No players available in this role.",20,MUTED)
-
-func training():
-	var h=row(body)
-	label_for(h,"Development",28,GOLD).add_theme_font_override("font",S.title())
-	expanding(h)
-	label_for(h,"Training target    /    Current rating",18,MUTED)
-	if not League.data.last_training.is_empty():
-		var changes=block(body)
-		for line in League.data.last_training: label_for(changes,line,18,BLUE)
-	for raw in League.team().roster+League.team().bench:
-		player_row(int(raw),"Training")
-
 func tactics():
-	var descriptions=["Adapt to each lane without trading away the late game.","Pressure lanes and invade before minute 15.","Trade early pressure for stronger late fights.","Secure vision and fight around dragons and Baron.","Send a strong duelist to pressure the side lanes.","Keep the carry safe and group for teamfights.","Give the mid laner priority to roam."]
+	heading("Tactics","Finish the current match to change your plan." if not League.data.pending.is_empty() else "Tap a symbol to set your default plan.")
+	var descriptions=[
+		"Adapt to each lane without trading away the late game.",
+		"Pressure lanes and invade before minute 15.",
+		"Trade early pressure for stronger late fights.",
+		"Secure vision and fight around dragons and Baron.",
+		"Send a strong duelist to pressure the side lanes.",
+		"Keep the carry safe and group for teamfights.",
+		"Give the mid laner priority to roam."
+	]
 	var icons=["compass","zap","chart-no-axes-combined","focus","route","shield","layers"]
-	var locked=not League.data.pending.is_empty()
-	var left=S.panel_at(self,26,151,783,552)
-	S.text_at(left,"Match strategy",22,7,533,54,28,GOLD,S.title())
-	for i in range(League.PLANS.size()):
-		var on:bool=int(League.data.plan)==i
-		var b=S.touch(left,"",func():
-			if League.data.pending.is_empty():
-				League.data.plan=i
-				League.save_game()
-				show_page("Tactics"),16,66+i*68,751,62)
-		if on: b.add_theme_stylebox_override("normal",S.box(Color("#163c47"),BLUE))
+	var locked:bool=not League.data.pending.is_empty()
+	var plan:=int(League.data.plan)
+	var center:=Vector2(532,409)
+	var ellipse:=Vector2(235,202)
+	var points:Array=[]
+	for i in range(7):
+		var rad:float=TAU*i/7-PI*.5
+		points.append(ellipse+Vector2.from_angle(rad)*ellipse)
+	A.mark(self,"orbit_map",center.x-ellipse.x,center.y-ellipse.y,ellipse.x*2,ellipse.y*2,GOLD,plan,false,0,points)
+	A.mark(self,"planet",center.x-122,center.y-122,244,244)
+	A.mark(self,"orbit",center.x-122,center.y-122,244,244)
+	A.cap(self,"Default",center.x-75,center.y-74,150,29,BLUE,CENTER,17)
+	A.words(self,League.PLANS[plan],center.x-108,center.y-48,216,40,23,LIGHT,S.BOLD,CENTER)
+	var desc=A.words(self,"",center.x-94,center.y-5,188,82,17,TEXT,S.BODY,CENTER)
+	desc.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+	desc.text=descriptions[plan]
+	for i in range(7):
+		var point:Vector2=center+points[i]-ellipse
+		var b=A.blank(self,set_plan.bind(i),point.x-81,point.y-29,162,94,League.PLANS[i])
+		var on:bool=i==plan
+		A.mark(b,"seal",51,0,60,60,GOLD,0,on)
+		S.picture(b,S.icon(icons[i]),67,16,28,28,TEXT if on else LIGHT)
+		A.mark(b,"flag",4,57,154,33,A.PAPER if on else Color("#081b35"),0,on)
+		A.words(b,League.PLANS[i],14,56,134,34,17,INK if on else TEXT,S.BOLD,CENTER)
 		b.disabled=locked
-		S.picture(b,S.icon(icons[i]),19,17,28,28,BLUE if on else GOLD)
-		S.text_at(b,League.PLANS[i],65,3,565,28,20,BLUE if on else TEXT)
-		S.text_at(b,descriptions[i],65,30,627,26,17,MUTED,S.BODY)
-		if on: S.picture(b,S.icon("check"),702,17,26,26,BLUE)
-	var right=S.panel_at(self,824,151,430,552)
-	var bg=AtlasTexture.new()
-	bg.atlas=S.CITADEL
-	bg.region=Rect2(0,0,842,720)
-	S.picture(right,bg,1,1,428,300)
-	S.fade(right,1,49,428,255,Color("#08192a00"),Color("#0c1c2bff"))
 	var opp:=League.next_opponent()
+	A.mark(self,"corners",861,156,380,518,GOLD)
+	A.strip(self,862,157,378,516,Color("#061834d9"))
+	S.picture(self,A.SEA,869,165,364,205)
+	S.fade(self,868,290,365,85,Color(INK,0),INK)
 	if opp>=0:
 		var team:Dictionary=League.data.teams[opp]
-		Crest.place(right,team.tag,22,248,81)
-		S.text_at(right,"OPPONENT PLAN",117,254,286,30,17,BLUE,S.NUMBER)
-		S.text_at(right,team.name,117,283,288,40,23,TEXT)
+		A.mark(self,"seal",1012,299,78,78)
+		Crest.place(self,team.tag,1018,305,66)
+		A.cap(self,"Opponent plan",880,380,341,31,BLUE,CENTER,18)
+		A.words(self,team.name,883,409,335,42,25,TEXT,S.BOLD,CENTER)
 		var choices:Array=["Use default"]+League.PLANS
-		var choice=select_box(right,choices,int(League.data.opponent_plans.get(str(opp),-1))+1,func(i):
+		var choice=A.select(self,choices,int(League.data.opponent_plans.get(str(opp),-1))+1,func(i):
 			if i==0: League.data.opponent_plans.erase(str(opp))
 			else: League.data.opponent_plans[str(opp)]=i-1
 			League.save_game()
-			show_page("Tactics"))
-		choice.position=Vector2(23,348)
-		choice.size=Vector2(384,54)
+			show_page("Tactics"),885,465,333,53)
 		choice.disabled=locked
-		S.text_at(right,"ACTIVE PLAN",24,415,356,28,17,MUTED,S.NUMBER)
-		S.text_at(right,League.PLANS[League.active_plan()],24,442,382,36,23,GOLD)
-	else: S.text_at(right,"No fixture this week",24,341,384,52,25,TEXT)
-	S.picture(right,S.icon("layers"),24,502,21,21,BLUE)
-	S.text_at(right,"Picks adapt automatically to your plan.",54,486,358,49,18,BLUE,S.BODY)
+		A.cap(self,"Active plan",884,536,334,28,MUTED,CENTER,17)
+		A.words(self,League.PLANS[League.active_plan()],876,562,350,42,25,LIGHT,S.BOLD,CENTER)
+		A.mark(self,"rule",894,612,312,4)
+		A.words(self,"Your draft follows the active plan.",876,624,350,32,17,BLUE,S.BODY,CENTER)
+	else:
+		A.words(self,"No fixture this week",884,406,332,58,25,LIGHT,S.BOLD,CENTER)
+
+func set_plan(i:int):
+	if League.data.pending.is_empty():
+		League.data.plan=i
+		League.save_game()
+		show_page("Tactics")
 
 func standings():
-	var h=row(body)
-	label_for(h,"Regional standings",28,GOLD).add_theme_font_override("font",S.title())
-	expanding(h)
+	heading("Standings")
 	var options:Array=["All"]+League.REGIONS
-	select_box(h,options,options.find(region_filter),func(i):
-		region_filter=str(options[i])
-		show_page("Standings"))
+	A.select(self,options,options.find(region_filter),func(index):
+		region_filter=str(options[index])
+		show_page("Standings"),1014,82,227,49)
+	make_body(224,141,1035,565,4)
 	if League.data.stage=="World playoffs":
-		label_for(body,"WORLD PLAYOFFS",20,GOLD)
+		label_bar("World playoffs")
 		for pair in League.data.playoff:
-			label_for(body,"%s  vs  %s" % [League.data.teams[int(pair[0])].name,League.data.teams[int(pair[1])].name],19)
-	var head=table_row(40)
-	var columns=[23,156,498,671,790,942]
+			var fixture=sheet_row(37)
+			A.words(fixture,"%s   /   %s"%[League.data.teams[int(pair[0])].name,League.data.teams[int(pair[1])].name],15,0,960,34,21,TEXT)
+	var head=sheet_row(38)
+	var columns=[16,130,471,596,695,808]
 	for n in range(6):
-		S.text_at(head,["RANK","CLUB","LEAGUE","WINS","LOSSES","WIN RATE"][n],columns[n],2,128,35,17,GOLD,S.NUMBER)
+		A.cap(head,["Rank","Club","Region","Wins","Losses","Win rate"][n],columns[n],0,118,34,GOLD)
+	A.mark(head,"rule",11,34,987,3)
 	var order=League.standings(region_filter)
 	for i in range(order.size()):
-		var id:int=int(order[i])
-		var t:Dictionary=League.data.teams[id]
+		var id:int=order[i]
+		var club:Dictionary=League.data.teams[id]
 		var current:bool=id==int(League.data.club)
-		var line=table_row(59,GOLD if current else S.LINE)
-		var pct=float(t.wins)/maxi(1,int(t.wins)+int(t.losses))
-		var values:Array=[str(i+1),t.name,t.region,str(int(t.wins)),str(int(t.losses)),"%.1f%%" % (100*pct)]
-		Crest.place(line,t.tag,88,4,50)
-		for j in range(values.size()):
-			S.text_at(line,values[j],columns[j],7,328 if j==1 else 98,44,21 if j!=2 else 18,GOLD if current else (S.team_color(t.tag) if j==2 else TEXT),S.BOLD if j==1 else S.NUMBER)
-		S.panel_at(line,1025,26,149,7,S.LINE,Color.TRANSPARENT,2)
-		if pct>0: S.panel_at(line,1025,26,149*pct,7,BLUE if not current else GOLD,Color.TRANSPARENT,2)
-	label_for(body,"The top two from each region and the four best third-place teams qualify for the world playoffs.",17,MUTED)
+		var line=sheet_row(65)
+		var pct:=float(club.wins)/maxi(1,int(club.wins)+int(club.losses))
+		var color:=GOLD if current else S.team_color(club.tag)
+		A.mark(line,"ledger",2,0,1013,64,color,0,current)
+		A.mark(line,"seal",6,7,50,50,GOLD,0,current)
+		A.words(line,str(i+1),6,9,50,46,23,LIGHT if i<3 else TEXT,S.NUMBER,CENTER)
+		Crest.place(line,club.tag,66,5,54)
+		var values:Array=[str(i+1),club.name,club.region,str(int(club.wins)),str(int(club.losses)),"%.1f%%"%(pct*100)]
+		for j in range(1,6):
+			A.words(line,values[j],columns[j],8,320 if j==1 else 90,47,21,LIGHT if current else (color if j==2 else TEXT),S.BOLD if j==1 else S.NUMBER)
+		A.mark(line,"gauge",878,22,106,20,color,0,false,pct)
+	var foot=sheet_row(53)
+	A.words(foot,"The top two from each region and the four best third-place teams qualify for the world playoffs.",9,4,974,44,17,MUTED,S.BODY)
 
 func history():
-	label_for(body,"Match history",28,GOLD).add_theme_font_override("font",S.title())
-	var shown:int=0
+	heading("History","Your last 40 matches")
+	make_body(221,144,1036,560,8)
+	var shown:=0
 	for r in League.data.history:
 		if int(r.a)!=int(League.data.club) and int(r.b)!=int(League.data.club): continue
 		var a:Dictionary=League.data.teams[int(r.a)]
 		var b:Dictionary=League.data.teams[int(r.b)]
 		var win:bool=int(r.winner)==int(League.data.club)
-		var line=table_row(82)
-		var tint=BLUE if win else S.RED
-		S.fade(line,1,1,240,80,Color(tint,.16),Color(tint,0),false)
-		S.text_at(line,"VICTORY" if win else "DEFEAT",19,6,137,40,24,tint,S.NUMBER)
-		S.text_at(line,"%d MIN" % int(r.duration),20,43,117,27,17,MUTED,S.NUMBER)
-		S.text_at(line,"%d  /  %s" % [int(r.year),r.stage],161,12,271,31,18,TEXT)
-		S.text_at(line,"WEEK %02d" % (int(r.week)+1),161,44,257,25,17,MUTED,S.NUMBER)
-		Crest.place(line,a.tag,427,9,65)
-		Crest.place(line,b.tag,867,9,65)
-		S.text_at(line,a.tag,500,18,104,46,26,S.team_color(a.tag),S.NUMBER,HORIZONTAL_ALIGNMENT_CENTER)
-		S.text_at(line,"%d   –   %d" % [int(r.kills[0]),int(r.kills[1])],606,10,145,62,34,TEXT,S.NUMBER,HORIZONTAL_ALIGNMENT_CENTER)
-		S.text_at(line,b.tag,756,18,104,46,26,S.team_color(b.tag),S.NUMBER,HORIZONTAL_ALIGNMENT_CENTER)
-		S.touch(line,"Box score",box_score.bind(r),1005,15,175,52,"chart-column")
+		var line=sheet_row(95)
+		var tint=BLUE if win else RED
+		A.mark(line,"ledger",0,2,1018,90,tint)
+		A.mark(line,"moon",4,16,62,62,tint,0 if win else 3)
+		A.cap(line,"Victory" if win else "Defeat",82,12,126,37,tint,HORIZONTAL_ALIGNMENT_LEFT,24)
+		A.cap(line,"%d min"%int(r.duration),82,47,109,31,MUTED,HORIZONTAL_ALIGNMENT_LEFT,18)
+		A.words(line,str(r.stage),208,14,174,34,19,TEXT)
+		A.cap(line,"%d  /  W%02d"%[int(r.year),int(r.week)+1],208,47,173,29,MUTED)
+		Crest.place(line,a.tag,368,15,62)
+		Crest.place(line,b.tag,754,15,62)
+		A.words(line,a.tag,425,20,91,53,25,S.team_color(a.tag),S.NUMBER,CENTER)
+		A.words(line,"%d   –   %d"%[int(r.kills[0]),int(r.kills[1])],516,13,150,67,36,LIGHT,S.NUMBER,CENTER)
+		A.words(line,b.tag,663,20,91,53,25,S.team_color(b.tag),S.NUMBER,CENTER)
+		A.button(line,"Box score",box_score.bind(r),835,22,155,51,"chart-column")
 		shown+=1
 		if shown>=40: break
 	if shown==0:
-		var empty=table_row(270)
-		S.picture(empty,S.icon("history"),570,46,62,62,GOLD)
-		S.text_at(empty,"No matches played yet",18,125,1164,43,24,TEXT,S.BOLD,HORIZONTAL_ALIGNMENT_CENTER)
-		S.text_at(empty,"Your results and individual player stats will appear here.",18,171,1164,36,19,MUTED,S.BODY,HORIZONTAL_ALIGNMENT_CENTER)
+		var empty=sheet_row(497)
+		S.picture(empty,A.SEA,221,17,577,325)
+		A.words(empty,"No matches played yet",18,346,975,55,26,LIGHT,S.title(1),CENTER)
+		A.words(empty,"Your results and individual player stats will appear here.",18,412,975,38,19,MUTED,S.BODY,CENTER)
 
 func box_score(r:Dictionary):
 	var sheet=modal()
-	S.text_at(sheet,"Match report",26,12,546,60,30,GOLD,S.title())
-	S.text_at(sheet,"%d   /   Week %d   /   %d min" % [int(r.year),int(r.week)+1,int(r.duration)],556,17,390,48,20,MUTED,S.BOLD,HORIZONTAL_ALIGNMENT_RIGHT)
+	A.words(sheet,"Match report",26,11,549,60,29,LIGHT,S.title(2))
+	A.cap(sheet,"%d    /    Week %d    /    %d min"%[int(r.year),int(r.week)+1,int(r.duration)],556,17,389,50,MUTED,RIGHT,21)
+	A.mark(sheet,"rule",32,76,1074,4)
 	for side in range(2):
 		var x:int=25+side*552
 		var team_id:int=int(r.a) if side==0 else int(r.b)
 		var t:Dictionary=League.data.teams[team_id]
-		var tone=BLUE if side==0 else S.RED
+		var tone=BLUE if side==0 else RED
 		Crest.place(sheet,t.tag,x,89,61)
-		S.text_at(sheet,t.name,x+76,86,301,37,23,TEXT)
-		S.text_at(sheet,"VICTORY" if int(r.winner)==team_id else "DEFEAT",x+76,121,217,27,17,tone,S.NUMBER)
-		S.text_at(sheet,"%d KILLS" % int(r.kills[side]),x+374,91,137,47,24,GOLD,S.NUMBER,HORIZONTAL_ALIGNMENT_RIGHT)
+		A.words(sheet,t.name,x+76,86,301,37,23,TEXT)
+		A.cap(sheet,"Victory" if int(r.winner)==team_id else "Defeat",x+76,121,217,27,tone,HORIZONTAL_ALIGNMENT_LEFT,17)
+		A.cap(sheet,"%d kills"%int(r.kills[side]),x+374,91,137,47,GOLD,RIGHT,24)
 		for role in range(5):
 			var p:Dictionary=r.players[side][role]
-			var y:int=166+role*83
-			S.panel_at(sheet,x,y,530,74,S.CARD)
-			S.role_art(sheet,role,x+1,y+1,60,72)
-			S.text_at(sheet,p.name,x+74,y+7,168,31,20,TEXT)
-			S.text_at(sheet,p.champion,x+74,y+37,180,29,17,S.ROLES[role])
-			S.text_at(sheet,"%d / %d / %d    ·    %d CS" % [int(p.kills),int(p.deaths),int(p.assists),int(p.cs)],x+236,y+6,274,31,19,TEXT,S.BOLD,HORIZONTAL_ALIGNMENT_RIGHT)
-			S.text_at(sheet,"%d wards    ·    $%s" % [int(p.wards),format_number(int(p.gold))],x+236,y+36,274,29,17,MUTED,S.BODY,HORIZONTAL_ALIGNMENT_RIGHT)
+			var y:int=166+role*87
+			A.mark(sheet,"ledger",x,y,529,77,A.ROLE[role])
+			A.mark(sheet,"mask",x+4,y+6,64,64,A.ROLE[role],role)
+			A.words(sheet,p.name,x+81,y+8,160,29,20,TEXT)
+			A.words(sheet,p.champion,x+81,y+37,180,28,17,A.ROLE[role])
+			A.words(sheet,"%d / %d / %d"%[int(p.kills),int(p.deaths),int(p.assists)],x+244,y+7,258,30,20,TEXT,S.BOLD,RIGHT)
+			A.words(sheet,"%d CS    ·    $%s    ·    %d wards"%[int(p.cs),format_number(int(p.gold)),int(p.wards)],x+239,y+37,264,29,17,MUTED,S.BODY,RIGHT)

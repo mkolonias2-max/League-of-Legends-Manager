@@ -50,3 +50,10 @@ The citadel, five role illustrations, team crests and game icon are original art
 Use a clean XDG_DATA_HOME when running the tests. The Android workflow checks startup, career and slot persistence, recovery, roster actions, automatic drafting, existing roster migration, nickname edits, detailed match replay and result parity. It also renders a gallery of screens on a separate test career. The gallery is a separate artifact.
 
 Including [reel] in a push commit message also records a 15-second test montage of dragon, teamfight and Baron from the actual game at 24 frames per second. The QA fixture uses a fixed lineup for coverage of elemental effects.
+
+## Atlas 0.4
+The management interface is an illuminated night chart. Follow the constellation on the left to move between pages. Tap the eclipse for league standings, any hanging guardian for that player's profile or the active plan to open the tactics wheel. The progress ring around the eclipse shows the team's win percentage. The tiger, stag, owl, falcon and fox identify TOP, JNG, MID, ADC and SUP across all club screens. All eight academy recruits fit together in landscape.
+
+Choose any of the seven symbols around the compass to change the default strategy. The opponent selector can override that choice for one club. Combat, the match interface, simulation and save format retain the Live implementation. The management artwork and its theme live in atlas/.
+
+Live used an ephemeral signing key. Atlas installs separately. To bring a slot across, open it in Live, choose Saves and Export, then use Import on an empty slot in Atlas. Keep Live installed until you've confirmed the imported career.
