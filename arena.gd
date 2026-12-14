@@ -1,6 +1,9 @@
 extends Node3D
 
 # Original, low-poly 3D MOBA arena. The visuals replay the seeded game events.
+const Encounter=preload("res://combat/encounter.gd")
+const SECONDS_PER_MINUTE=3.45
+const SPEEDS=[.5,1.0,2.0,4.0]
 const S=preload("res://ui/skin.gd")
 const Crest=preload("res://ui/crest.gd")
 const MUTED=S.MUTED
@@ -25,7 +28,14 @@ var timeline:Array=[]
 var at:int=0
 var elapsed:float=0
 var anim_time:float=0
-var speed:float=2
+var speed:float=1.0
+var hud:Control
+var study
+var replay_btn:Button
+var scene_btn:Button
+var scene_index:int=-1
+var previous_scene:int=-1
+var reviewing:bool=false
 var playing:bool=true
 var ended:bool=false
 var side_colors:Array=[BLUE,RED]
@@ -76,6 +86,10 @@ func _ready():
 		complete_view()
 	else:
 		apply_frame(0,true)
+		study=Encounter.new()
+		add_child(study)
+		study.build(result.players[0]+result.players[1],[own_tag,opp_tag])
+		camera.current=true
 
 func material(c:Color,glow:bool=false)->StandardMaterial3D:
 	var key:String=str(c)+str(glow)
@@ -385,10 +399,15 @@ func make_minion(side:int)->Node3D:
 func build_hud():
 	var layer=CanvasLayer.new()
 	add_child(layer)
-	var base=Control.new()
-	base.theme=S.game_theme()
-	layer.add_child(base)
-	base.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	var canvas=Control.new()
+	canvas.theme=S.game_theme()
+	layer.add_child(canvas)
+	canvas.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	canvas.mouse_filter=Control.MOUSE_FILTER_IGNORE
+	hud=Control.new()
+	canvas.add_child(hud)
+	hud.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	var base=hud
 	base.mouse_filter=Control.MOUSE_FILTER_IGNORE
 	S.fade(base,0,0,1280,180,Color("#030b16ee"),Color("#030b1600"))
 	S.fade(base,0,508,1280,212,Color("#030b1600"),Color("#030b16fb"))
@@ -423,17 +442,23 @@ func build_hud():
 	event_panel=S.panel_at(base,252,557,776,79,Color("#061422ee"),Color("#876943"))
 	headline=S.text_at(event_panel,"",13,3,750,41,23,Color.WHITE,S.BOLD,HORIZONTAL_ALIGNMENT_CENTER)
 	timeline_label=S.text_at(event_panel,"",13,41,750,31,18,MUTED,S.BODY,HORIZONTAL_ALIGNMENT_CENTER)
-	var controls=S.panel_at(base,15,645,1250,66,Color("#071421f7"))
+	var controls=S.panel_at(canvas,15,645,1250,66,Color("#071421f7"))
 	play_btn=S.touch(controls,"Pause",toggle_play,9,8,121,50,"pause")
-	for i in range(3):
-		var rate:float=[1.0,2.0,4.0][i]
-		speed_keys.append(S.touch(controls,"%d×"%int(rate),set_speed.bind(rate),142+i*65,8,61,50))
+	for i in range(SPEEDS.size()):
+		var rate:float=SPEEDS[i]
+		var label:String="½×" if i==0 else "%d×"%int(rate)
+		speed_keys.append(S.touch(controls,label,set_speed.bind(rate),140+i*65,8,60,50))
 	set_speed(speed)
-	camera_btn=S.touch(controls,"Broadcast",switch_camera,345,8,180,50,"camera")
+	camera_btn=S.touch(controls,"Broadcast",switch_camera,412,8,180,50,"camera")
+	replay_btn=S.touch(controls,"Replay",replay_scene,607,8,199,50,"refresh-cw")
+	replay_btn.hide()
+	scene_btn=S.touch(controls,"Skip scene",finish_scene,412,8,180,50,"chevron-right")
+	scene_btn.hide()
 	progress=ProgressBar.new()
 	progress.show_percentage=false
 	progress.max_value=maxi(1,timeline.size()-1)
-	S.pos(controls,progress,546,29,270,8)
+	progress.step=.01
+	S.pos(controls,progress,607,29,210,8)
 	skip_btn=S.touch(controls,"Instant result",skip,839,8,190,50,"fast-forward")
 	finish_btn=S.touch(controls,"Return to club",return_to_club,1040,8,199,50,"chevron-right",true)
 	finish_btn.disabled=true
@@ -468,7 +493,7 @@ func apply_frame(index:int,first:bool=false):
 			nameplates[side][role].text=League.ROLES[role]
 			var location:Vector3=role_location(side,role,f,minutes)
 			destinations[side][role]=location
-			if first: champs[side][role].position=location
+			if first or at==timeline.size()-1: champs[side][role].position=location
 	if at==timeline.size()-1:
 		complete_view()
 
@@ -519,7 +544,7 @@ func switch_camera():
 	position_camera()
 
 func toggle_play():
-	if ended: return
+	if ended and (not study or not study.active): return
 	playing=not playing
 	play_btn.text="Pause" if playing else "Play"
 	play_btn.icon=S.icon("pause" if playing else "play")
@@ -527,12 +552,79 @@ func toggle_play():
 func set_speed(value:float):
 	speed=value
 	for i in range(speed_keys.size()):
-		var active:bool=speed==[1.0,2.0,4.0][i]
+		var active:bool=speed==SPEEDS[i]
 		speed_keys[i].add_theme_stylebox_override("normal",S.box(Color("#185061") if active else S.CARD,S.AQUA if active else S.LINE))
 
+func next_frame():
+	if at>=timeline.size()-1: return
+	var index:=at+1
+	var f:Dictionary=timeline[index]
+	if f.has("encounter") or f.kind in ["fight","baron","dragon"]:
+		open_scene(index,false)
+	else:
+		apply_frame(index)
+
+func open_scene(index:int,replay:bool):
+	if not study or index<=0 or index>=timeline.size(): return
+	study.start(timeline[index],timeline[index-1])
+	if not study.active:
+		if not replay: apply_frame(index)
+		return
+	scene_index=index
+	previous_scene=index
+	reviewing=replay
+	hud.hide()
+	map_root.hide()
+	camera_btn.hide()
+	progress.hide()
+	scene_btn.show()
+	replay_btn.show()
+	replay_btn.text="Replay"
+	finish_btn.hide()
+	skip_btn.disabled=false
+	play_btn.disabled=false
+	if replay and not playing:
+		playing=true
+		play_btn.text="Pause"
+		play_btn.icon=S.icon("pause")
+
+func leave_scene():
+	if not study or not study.active: return
+	study.close()
+	camera.current=true
+	hud.show()
+	map_root.show()
+	scene_btn.hide()
+	camera_btn.show()
+	replay_btn.text="Last fight"
+	finish_btn.show()
+	position_camera()
+
+func finish_scene():
+	if not study or not study.active: return
+	leave_scene()
+	if not reviewing:
+		apply_frame(scene_index)
+	elif ended:
+		complete_view()
+	reviewing=false
+
+func replay_scene():
+	if not study: return
+	if study.active:
+		study.seek(0)
+		if not playing:
+			playing=true
+			play_btn.text="Pause"
+			play_btn.icon=S.icon("pause")
+	elif previous_scene>0:
+		open_scene(previous_scene,true)
+
 func skip():
+	leave_scene()
+	reviewing=false
 	if timeline.is_empty(): complete_view()
-	else: apply_frame(timeline.size()-1)
+	else: apply_frame(timeline.size()-1,true)
 
 func complete_view():
 	ended=true
@@ -552,7 +644,11 @@ func return_to_club():
 
 func _process(delta:float):
 	if timeline.is_empty() or camera==null: return
-	anim_time+=delta
+	if study and study.active:
+		if playing and study.advance(minf(delta,.15)*speed): finish_scene()
+		return
+	if not playing or ended: return
+	anim_time+=delta*speed
 	for side in range(2):
 		for role in range(5):
 			var n:Node3D=champs[side][role]
@@ -560,7 +656,7 @@ func _process(delta:float):
 			var d:Vector3=dest-n.position
 			if d.length()>0.1:
 				n.rotation.y=lerp_angle(n.rotation.y,atan2(d.x,d.z),minf(delta*8,1))
-				n.position=n.position.lerp(dest,minf(delta*4.8,1))
+				n.position=n.position.lerp(dest,minf(delta*speed*1.72,1))
 	for item in minions:
 		var side:int=int(item.side)
 		var p:float=fmod(anim_time*0.065+float(item.offset),0.48)
@@ -569,8 +665,11 @@ func _process(delta:float):
 		item.node.position=point+Vector3(0.25 if side==0 else -0.25,0.25,0.25)
 	for i in range(jungle_crystals.size()): jungle_crystals[i].rotation.y=anim_time*0.6+i
 	if camera_mode==2: position_camera()
-	if playing and not ended:
-		elapsed+=delta*speed
-		if elapsed>=1.15:
-			elapsed=0.0
-			apply_frame(at+1)
+	elapsed+=minf(delta,.2)*speed
+	if elapsed>=SECONDS_PER_MINUTE:
+		elapsed-=SECONDS_PER_MINUTE
+		next_frame()
+	elif not ended:
+		var sec:int=mini(59,int(60.0*elapsed/SECONDS_PER_MINUTE))
+		clock.text="%02d:%02d" % [int(timeline[at].time)/60,sec]
+		progress.value=at+elapsed/SECONDS_PER_MINUTE

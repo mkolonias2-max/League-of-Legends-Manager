@@ -82,13 +82,19 @@ static func make_players(teams:Array,rng:RandomNumberGenerator)->Array:
 			ps[side].append({"id":p.id,"name":p.name,"role":role,"champion":pick,"kills":0,"deaths":0,"assists":0,"cs":0,"wards":0,"damage":0,"gold":500})
 	return ps
 
-static func kill_event(ps:Array,teams:Array,rng:RandomNumberGenerator,side:int,lane:int,group:bool)->String:
+static func kill_event(ps:Array,teams:Array,rng:RandomNumberGenerator,side:int,lane:int,group:bool,ledger:Array,dead:Dictionary)->String:
 	var roles:Array=[0,1] if lane==0 else ([2,1] if lane==1 else ([3,4,1] if lane==2 else [0,1,2,3,4]))
 	if group: roles=[0,1,2,3,4]
 	var killer:int=int(roles[rng.randi_range(0,roles.size()-1)])
 	if group and rng.randf()<0.45: killer=3
 	var victim:int=int(roles[rng.randi_range(0,roles.size()-1)])
 	if victim==3 and rng.randf()<rating(teams[1-side][4],"ADC Protection")/175.0: victim=4
+	# A player can be taken down only once per encounter. Avoid dead
+	# attackers on the return kill and keep the credited assistants.
+	while dead.has(side*5+killer): killer=(killer+1)%5
+	while dead.has((1-side)*5+victim): victim=(victim+1)%5
+	dead[(1-side)*5+victim]=true
+	var assists:Array=[]
 	var a:Dictionary=ps[side][killer]
 	var b:Dictionary=ps[1-side][victim]
 	a.kills=int(a.kills)+1
@@ -96,11 +102,13 @@ static func kill_event(ps:Array,teams:Array,rng:RandomNumberGenerator,side:int,l
 	a.damage=int(a.damage)+rng.randi_range(500,1200)
 	b.deaths=int(b.deaths)+1
 	for role in roles:
-		if int(role)!=killer and rng.randf()<(0.72 if group else 0.46):
+		if int(role)!=killer and not dead.has(5*side+int(role)) and rng.randf()<(0.72 if group else 0.46):
+			assists.append(5*side+int(role))
 			var assist:Dictionary=ps[side][int(role)]
 			assist.assists=int(assist.assists)+1
 			assist.gold=int(assist.gold)+75
 			assist.damage=int(assist.damage)+rng.randi_range(150,500)
+	ledger.append([5*side+killer,5*(1-side)+victim,assists])
 	return "%s eliminates %s" % [a.name,b.name]
 
 static func frame(minute:int,ps:Array,kills:Array,towers:Array,dragons:Array,barons:Array,lane_towers:Array,pressure:Array,event:String,kind:String,side:int,lane:int)->Dictionary:
@@ -166,6 +174,8 @@ static func play(a:Array,b:Array,plan_a:int,plan_b:int,seed_value:int,with_timel
 		var kind:String="farm"
 		var side:int=-1
 		var roll:float=rng.randf()
+		var ledger:Array=[]
+		var dead:Dictionary={}
 		var objective:bool=minute>=5 and minute%5==0
 		if objective:
 			var diff:float=obj_diff+fight_diff*0.35+form+gold_diff+plan_bonus(plan_a,minute,3,"objective")-plan_bonus(plan_b,minute,3,"objective")
@@ -181,7 +191,7 @@ static func play(a:Array,b:Array,plan_a:int,plan_b:int,seed_value:int,with_timel
 				event="Dragon secured"
 			for p in ps[side]: p.gold=int(p.gold)+100
 			if roll<0.7:
-				var desc:String=kill_event(ps,teams,rng,side,lane,true)
+				var desc:String=kill_event(ps,teams,rng,side,lane,true,ledger,dead)
 				kills[side]=int(kills[side])+1
 				event+=" • "+desc
 		elif minute>=12 and roll<0.38:
@@ -190,16 +200,16 @@ static func play(a:Array,b:Array,plan_a:int,plan_b:int,seed_value:int,with_timel
 			side=choose_side(rng,diff)
 			var n:int=rng.randi_range(1,3)
 			for i in range(n):
-				event=kill_event(ps,teams,rng,side,lane,true)
+				event=kill_event(ps,teams,rng,side,lane,true,ledger,dead)
 				kills[side]=int(kills[side])+1
 			if rng.randf()<0.48:
-				kill_event(ps,teams,rng,1-side,lane,true)
+				kill_event(ps,teams,rng,1-side,lane,true,ledger,dead)
 				kills[1-side]=int(kills[1-side])+1
 			event="Teamfight: "+event
 		elif minute>=3 and roll<0.47:
 			kind="gank" if rng.randf()<0.48 else "kill"
 			side=choose_side(rng,lane_diff+(jdiff*0.58 if kind=="gank" else 0.0))
-			event=kill_event(ps,teams,rng,side,lane,false)
+			event=kill_event(ps,teams,rng,side,lane,false,ledger,dead)
 			kills[side]=int(kills[side])+1
 		elif minute>=7 and roll<0.86:
 			side=choose_side(rng,lane_diff+float(pressure[lane])*8.0)
@@ -212,6 +222,9 @@ static func play(a:Array,b:Array,plan_a:int,plan_b:int,seed_value:int,with_timel
 			else:
 				kind="push"
 				event="Inhibitor pressure in "+str(LANES[lane])
+		var encounter:Dictionary={}
+		if with_timeline and kind in ["fight","baron","dragon"]:
+			encounter={"kind":kind,"side":side,"lane":lane,"eliminations":ledger}
 		var advantage:float=fight_diff+form+float(team_gold(ps,0)-team_gold(ps,1))/1000.0+float(towers[0]-towers[1])*2.4+float(barons[0]-barons[1])*4.0+float(dragons[0]-dragons[1])*1.5
 		if minute>=25:
 			var leader:int=0 if advantage>=0 else 1
@@ -226,5 +239,6 @@ static func play(a:Array,b:Array,plan_a:int,plan_b:int,seed_value:int,with_timel
 				side=winner
 				lane=3
 		if with_timeline: timeline.append(frame(minute,ps,kills,towers,dragons,barons,lane_towers,pressure,event,kind,side,lane))
+		if not encounter.is_empty(): timeline.back()["encounter"]=encounter
 		if winner>=0: break
 	return {"winner":winner,"duration":duration,"kills":kills,"gold":[team_gold(ps,0),team_gold(ps,1)],"towers":towers,"dragons":dragons,"barons":barons,"players":ps,"timeline":timeline,"plans":[PLAN_NAMES[plans[0]],PLAN_NAMES[plans[1]]]}

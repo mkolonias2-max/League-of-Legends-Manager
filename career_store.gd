@@ -34,7 +34,7 @@ static func _valid_fixtures(fixtures:Array, count:int) -> bool:
 	return true
 
 static func read_career(path:String) -> Dictionary:
-	if not FileAccess.file_exists(path):
+	if not path.begins_with("content://") and not FileAccess.file_exists(path):
 		return {}
 	var json := JSON.new()
 	if json.parse(FileAccess.get_file_as_string(path)) != OK:
@@ -70,9 +70,17 @@ static func read_career(path:String) -> Dictionary:
 			if not _valid_index(id,player_count): return {}
 	for id in value.market+value.youth:
 		if not _valid_index(id,player_count): return {}
-	for p in value.players:
+	# JSON decodes numbers as floats. Array.has and erase compare IDs by type.
+	var collections:Array=[value.market,value.youth]
+	for team in value.teams:
+		collections.append_array([team.roster,team.bench])
+	for ids in collections:
+		for i in range(ids.size()): ids[i]=int(ids[i])
+	for index in range(value.players.size()):
+		var p=value.players[index]
 		if not p is Dictionary or not p.has_all(["id","role","name","ratings","stats","potential","team","trainer","training","age","salary","years","champion"]):
 			return {}
+		if not _valid_index(p.id,player_count) or int(p.id)!=index or not p.name is String: return {}
 		if not _valid_index(p.role,5) or not p.ratings is Dictionary or not p.ratings.has(p.training) or not p.stats is Dictionary:
 			return {}
 	if not value.pending.is_empty():
@@ -141,7 +149,7 @@ static func erase(slot:int) -> bool:
 # Only write outside the private slots after the user picks a destination.
 static func export_career(path:String, career:Dictionary) -> bool:
 	if path.is_empty() or career.is_empty(): return false
-	var absolute := ProjectSettings.globalize_path(path).simplify_path()
+	var absolute := path if path.begins_with("content://") else ProjectSettings.globalize_path(path).simplify_path()
 	for slot in range(1,SLOT_COUNT+1):
 		var main := ProjectSettings.globalize_path(path_for(slot))
 		if absolute in [main, main+".bak", main+".tmp"]: return false

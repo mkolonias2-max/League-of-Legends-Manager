@@ -9,9 +9,7 @@ const GOLD=S.GOLD
 const TEXT=S.TEXT
 const MUTED=S.MUTED
 const BLUE=S.AQUA
-const TABS={"Overview":"house","Squad":"users-round","Draft":"layers","Free agents":"user-search","Academy":"graduation-cap","Training":"chart-no-axes-combined","Tactics":"route","Standings":"trophy","History":"history"}
-var draft_role:int=0
-var draft_style:int=0
+const TABS={"Overview":"house","Squad":"users-round","Free agents":"user-search","Academy":"graduation-cap","Training":"chart-no-axes-combined","Tactics":"route","Standings":"trophy","History":"history"}
 var body:VBoxContainer
 var status:Label
 var page:String="Overview"
@@ -100,9 +98,6 @@ func show_page(next:String):
 	if page=="Tactics":
 		tactics()
 		return
-	if page=="Draft":
-		draft()
-		return
 	make_body(26,151,1228,554)
 	match page:
 		"Squad": squad()
@@ -175,8 +170,6 @@ func open_saves(message:String="",error:bool=false):
 func enter_club(message:String):
 	last_message=message
 	market_role=-1
-	draft_role=0
-	draft_style=0
 	region_filter="All"
 	target_slot=0
 	confirm_delete=0
@@ -400,9 +393,9 @@ func overview():
 		S.text_at(top,"%dW   %dL    •    %s" % [int(t.wins),int(t.losses),t.region],135,97,223,32,20,S.team_color(t.tag),S.NUMBER)
 		S.text_at(top,"%s    •    %dW   %dL" % [rival.region,int(rival.wins),int(rival.losses)],424,97,240,32,20,S.team_color(rival.tag),S.NUMBER,HORIZONTAL_ALIGNMENT_RIGHT)
 		S.text_at(top,"VS",350,52,98,68,33,GOLD,S.title(),HORIZONTAL_ALIGNMENT_CENTER)
-		S.touch(top,"Resume match" if not League.data.pending.is_empty() else "Watch 3D match",watch,24,157,301,55,"play",true)
-		S.touch(top,"Instant result",instant,337,157,232,55,"zap")
-		S.touch(top,"Draft",show_page.bind("Draft"),581,157,193,55,"layers")
+		S.touch(top,"Resume match" if not League.data.pending.is_empty() else "Watch 3D match",watch,24,157,391,55,"play",true)
+		S.touch(top,"Instant result",instant,427,157,347,55,"zap")
+
 	var season=S.panel_at(self,838,151,416,233)
 	S.fade(season,1,1,414,109,Color("#17445488"),Color("#17445400"))
 	S.picture(season,S.icon("trophy"),21,20,24,24,GOLD)
@@ -423,7 +416,11 @@ func overview():
 		var champ:Dictionary=League.data.champions.back()
 		detail+="     /     Champions   "+str(League.data.teams[int(champ.team)].tag)
 	S.text_at(season,detail,25,182,368,34,18,MUTED,S.BODY)
-	S.text_at(self,"Starting five",27,392,482,46,26,GOLD,S.title())
+	S.text_at(self,"Starting five",27,392,325,46,26,GOLD,S.title())
+	var drafted:=League.preview_draft()
+	if not drafted.is_empty():
+		S.picture(self,S.icon("layers"),275,405,21,21,BLUE)
+		S.text_at(self,"AUTO DRAFT" if League.data.pending.is_empty() else "LOCKED PICKS",305,395,324,39,18,BLUE,S.NUMBER)
 	S.text_at(self,"TAP A PLAYER FOR PROFILE",815,395,437,39,16,MUTED,S.NUMBER,HORIZONTAL_ALIGNMENT_RIGHT)
 	for role in range(5):
 		var player_id:int=int(t.roster[role])
@@ -436,8 +433,9 @@ func overview():
 		S.text_at(b,League.ROLES[role],3,1,57,28,18,role_tone,S.NUMBER,HORIZONTAL_ALIGNMENT_CENTER)
 		S.panel_at(b,1,125,234,2,role_tone,Color.TRANSPARENT,0)
 		S.text_at(b,p.name,12,83,195,40,27,TEXT)
-		S.text_at(b,p.champion,12,134,116,24,18,TEXT)
-		S.text_at(b,League.Champions.style(role,p.champion),12,157,120,23,16,role_tone,S.BODY)
+		var pick:String=drafted[role] if not drafted.is_empty() else p.champion
+		S.text_at(b,pick,12,134,125,24,18,TEXT)
+		S.text_at(b,League.Champions.style(role,pick),12,157,120,23,16,role_tone,S.BODY)
 		S.text_at(b,"%d OVR" % League.overall(p),137,130,85,29,21,GOLD,S.NUMBER,HORIZONTAL_ALIGNMENT_RIGHT)
 		S.text_at(b,"%d POT" % int(p.potential),137,155,85,25,17,MUTED,S.NUMBER,HORIZONTAL_ALIGNMENT_RIGHT)
 	var report=button_for(self,"",training_report)
@@ -452,66 +450,6 @@ func overview():
 
 func training_report():
 	show_page("Training")
-
-func select_draft_role(role:int):
-	draft_role=role
-	draft_style=0
-	show_page("Draft")
-
-func draft_pick(id:int,pick:String):
-	if League.choose_champion(id,pick):
-		last_message="%s    /    %s    ·    %s" % [League.player(id).name,pick,League.Champions.style(draft_role,pick)]
-	else:
-		last_message="This pick is unavailable."
-	show_page("Draft")
-
-func draft():
-	var lock:bool=not League.data.pending.is_empty()
-	var ids:Array=League.team().roster
-	S.text_at(self,"Champion draft",27,146,416,51,29,GOLD,S.title())
-	for role in range(5):
-		var player:Dictionary=League.player(int(ids[role]))
-		var b=S.touch(self,"",select_draft_role.bind(role),26,209+101*role,375,91)
-		if role==draft_role: b.add_theme_stylebox_override("normal",S.box(Color("#1a3b4e"),GOLD,4))
-		S.role_art(b,role,2,2,87,87)
-		S.text_at(b,League.ROLES[role]+"   /   "+str(player.name),105,8,246,30,18,S.ROLES[role])
-		S.text_at(b,str(player.champion),104,36,236,39,26,TEXT)
-		if role==draft_role: S.picture(b,S.icon("chevron-right"),336,33,23,23,GOLD)
-	var id:int=int(ids[draft_role])
-	var p:Dictionary=League.player(id)
-	var style:int=League.Champions.style_id(draft_role,p.champion)
-	S.panel_at(self,420,153,834,94)
-	S.text_at(self,p.champion+"   /   "+League.Champions.STYLES[style],440,162,528,36,23,BLUE)
-	S.text_at(self,"Finish the current match to change picks." if lock else League.Champions.HINTS[style],440,197,557,35,18,MUTED,S.BODY)
-	var filters:Array=["All playstyles"]+League.Champions.STYLES
-	var filter=select_box(self,filters,draft_style,func(i):
-		draft_style=i
-		show_page("Draft"))
-	filter.position=Vector2(1012,175)
-	filter.size=Vector2(221,49)
-	make_body(420,261,834,444)
-	var grid=GridContainer.new()
-	grid.columns=3
-	grid.add_theme_constant_override("h_separation",10)
-	grid.add_theme_constant_override("v_separation",10)
-	body.add_child(grid)
-	for pick in League.Champions.pools[draft_role]:
-		var archetype=League.Champions.style_id(draft_role,pick)
-		if draft_style and draft_style-1!=archetype: continue
-		var taken:bool=League.champion_taken(draft_role,pick)
-		var selected:bool=pick==p.champion
-		var item=button_for(grid,"",draft_pick.bind(id,pick))
-		item.custom_minimum_size=Vector2(263,78)
-		item.size_flags_horizontal=Control.SIZE_EXPAND_FILL
-		item.disabled=lock or taken
-		if selected: item.add_theme_stylebox_override("normal",S.box(Color("#154149"),BLUE))
-		var color:Color=[GOLD,Color("#fa9a7f"),Color("#cbaaf3"),S.RED,Color("#9db2ff"),Color("#80d0ff"),BLUE,Color("#7ee1b3")][archetype]
-		var glyph=["shield","zap","focus","compass","layers","arrow-up-right","crown","sparkles"][archetype]
-		S.picture(item,S.icon(glyph),15,26,26,26,color)
-		S.text_at(item,pick,54,8,200,31,20,MUTED if taken else TEXT)
-		S.text_at(item,"Already picked" if taken else League.Champions.STYLES[archetype],54,39,162,27,17,MUTED if taken else color,S.BODY)
-		if selected: S.picture(item,S.icon("check"),219,41,23,23,BLUE)
-	if not grid.get_child_count(): label_for(body,"No picks in this role match the filter.",20,MUTED)
 
 func watch():
 	if League.prepare_match(): get_tree().change_scene_to_file("res://Match.tscn")
@@ -543,7 +481,10 @@ func player_row(id:int,mode:String):
 	open.add_theme_stylebox_override("normal",StyleBoxEmpty.new())
 	S.role_art(open,role,0,0,70,76)
 	S.text_at(open,p.name,87,5,205,36,22,TEXT)
-	S.text_at(open,League.ROLES[role]+"   /   "+p.champion,87,41,207,27,17,color,S.BODY)
+	var tag:String=League.ROLES[role]+"   /   "+p.champion
+	if mode=="Starter" and League.next_opponent()>=0:
+		tag=League.ROLES[role]+"   /   "+League.preview_draft()[role]
+	S.text_at(open,tag,87,41,207,27,17,color,S.BODY)
 	S.picture(open,S.icon("chevron-right"),287,28,21,21,MUTED)
 	for n in range(2):
 		var x=328+78*n
@@ -584,7 +525,6 @@ func squad():
 	label_for(h,"Starting lineup",28,GOLD).add_theme_font_override("font",S.title())
 	expanding(h)
 	label_for(h,"%d / 5 reserves" % League.team().bench.size(),18,MUTED)
-	S.action(button_for(h,"Edit draft",show_page.bind("Draft"),164),"layers")
 	for raw in League.team().roster: player_row(int(raw),"Starter")
 	if not League.team().bench.is_empty():
 		label_for(body,"Reserves",22,GOLD)
@@ -623,7 +563,9 @@ func profile(id:int):
 	S.text_at(sheet,p.name,20,433,241,51,32,TEXT)
 	S.text_at(sheet,"%d OVR     /     %d POT" % [League.overall(p),int(p.potential)],20,489,242,43,26,GOLD,S.NUMBER)
 	S.text_at(sheet,p.trainer,20,543,242,37,19,TEXT)
-	S.text_at(sheet,"Player profile",306,13,485,53,28,GOLD,S.title())
+	S.text_at(sheet,"Player profile",306,13,424,53,28,GOLD,S.title())
+	if int(p.team)==int(League.data.club) or League.data.market.has(id) or League.data.youth.has(id):
+		S.touch(sheet,"Edit nickname",edit_name.bind(id),768,20,190,47)
 	var terms="2-year deal" if int(p.team)<0 else "%d year%s left" % [int(p.years),"" if int(p.years)==1 else "s"]
 	S.text_at(sheet,"$%s per year    /    %s" % [format_number(int(p.salary)),terms],307,66,756,33,19,MUTED,S.BODY)
 	var stat:Dictionary=p.stats
@@ -643,23 +585,60 @@ func profile(id:int):
 	S.text_at(sheet,"%d games    /    %d kills    /    %d deaths    /    %d assists    /    %d CS    /    %d wards" % [int(stat.games),int(stat.kills),int(stat.deaths),int(stat.assists),int(stat.cs),int(stat.wards)],318,124,778,42,19,TEXT,S.BOLD,HORIZONTAL_ALIGNMENT_CENTER)
 	if int(p.team)==int(League.data.club) and League.data.pending.is_empty():
 		S.text_at(sheet,"TRAINING",307,505,229,28,16,MUTED,S.NUMBER)
-		S.text_at(sheet,"PREFERRED CHAMPION",714,505,357,28,16,MUTED,S.NUMBER)
+		var pick:String=p.champion
+		var starting:bool=int(League.team().roster[role])==id and League.next_opponent()>=0
+		if starting: pick=League.preview_draft()[role]
+		S.text_at(sheet,"AUTO DRAFT" if starting else "PREFERRED CHAMPION",714,505,357,28,16,MUTED,S.NUMBER)
+		S.text_at(sheet,pick+"    /    "+League.Champions.style(role,pick),714,535,383,50,21,color)
 		var skills:Array=League.COMMON+League.SPECIAL[role]
 		var train=select_box(sheet,skills,skills.find(p.training),func(i):
 			p.training=skills[i]
 			League.save_game())
 		train.position=Vector2(307,535)
 		train.size=Vector2(379,50)
-		if int(League.team().roster[role])==id:
-			S.touch(sheet,p.champion+"    /    Edit draft",select_draft_role.bind(role),714,535,383,50,"layers")
-		else:
-			var champs:Array=League.Champions.pools[role].filter(func(pick): return not League.champion_taken(role,pick) or p.champion==pick)
-			var select=select_box(sheet,champs,champs.find(p.champion),func(i):
-				League.choose_champion(id,champs[i]))
-			select.position=Vector2(714,535)
-			select.size=Vector2(383,50)
 	else:
 		S.text_at(sheet,"Preferred pick    /    "+str(p.champion)+"    /    "+League.Champions.style(role,p.champion),307,519,795,49,21,color)
+
+func edit_name(id:int):
+	var p:=League.player(id)
+	var shade=ColorRect.new()
+	shade.color=Color("#010710e8")
+	shade.mouse_filter=Control.MOUSE_FILTER_STOP
+	S.pos(self,shade,0,0,1280,720)
+	# Keep all input and actions above the landscape keyboard.
+	var panel=S.panel_at(shade,254,36,772,235,Color("#0c1b2b"),Color("#bd9d67"),6)
+	panel.mouse_filter=Control.MOUSE_FILTER_STOP
+	S.role_art(panel,int(p.role),2,2,146,231)
+	S.fade(panel,2,116,146,117,Color("#04101a00"),Color("#04101af8"))
+	S.text_at(panel,League.ROLES[int(p.role)],13,184,121,37,23,S.ROLES[int(p.role)],S.NUMBER,HORIZONTAL_ALIGNMENT_CENTER)
+	S.text_at(panel,"Edit nickname",174,13,456,46,26,GOLD,S.title())
+	var entry=LineEdit.new()
+	entry.text=p.name
+	entry.max_length=16
+	entry.placeholder_text="Nickname"
+	entry.clear_button_enabled=true
+	entry.add_theme_font_size_override("font_size",25)
+	entry.add_theme_color_override("font_color",TEXT)
+	entry.add_theme_color_override("caret_color",BLUE)
+	entry.add_theme_stylebox_override("normal",S.box(S.CARD,S.LINE))
+	entry.add_theme_stylebox_override("focus",S.box(Color.TRANSPARENT,BLUE))
+	S.pos(panel,entry,176,68,567,55)
+	var note=S.text_at(panel,"Use a unique nickname of up to 16 characters.",176,125,560,35,17,MUTED,S.BODY)
+	var apply=func():
+		var error:=League.rename_player(id,entry.text)
+		if not error.is_empty():
+			note.text=error
+			note.add_theme_color_override("font_color",S.RED)
+			return
+		last_message="Nickname updated to "+str(p.name)+"."
+		entry.release_focus()
+		show_page(page)
+		profile(id)
+	S.touch(panel,"Cancel",shade.queue_free,348,166,154,49)
+	S.touch(panel,"Save nickname",apply,516,166,226,49,"check",true)
+	entry.text_submitted.connect(func(_value): apply.call())
+	entry.grab_focus()
+	entry.select_all()
 
 func market(academy:bool):
 	var filters=row(body)
@@ -740,7 +719,8 @@ func tactics():
 		S.text_at(right,"ACTIVE PLAN",24,415,356,28,17,MUTED,S.NUMBER)
 		S.text_at(right,League.PLANS[League.active_plan()],24,442,382,36,23,GOLD)
 	else: S.text_at(right,"No fixture this week",24,341,384,52,25,TEXT)
-	S.touch(right,"Champion draft",show_page.bind("Draft"),23,486,384,49,"layers")
+	S.picture(right,S.icon("layers"),24,502,21,21,BLUE)
+	S.text_at(right,"Picks adapt automatically to your plan.",54,486,358,49,18,BLUE,S.BODY)
 
 func standings():
 	var h=row(body)

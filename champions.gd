@@ -149,3 +149,46 @@ static func modifiers(picks:Array,plan:int)->Dictionary:
 	if carry and protection:
 		mods.late+=1.6 if plan==5 else 0.6
 	return mods
+
+# Plan preferences use STYLES order. We score each legal pick independently, then
+# reserve it across both teams. Use a private seed so viewing a lineup is free.
+const PLAN_BIAS=[
+	[3,2,1,1,3,2,3,2],
+	[1,6,2,5,0,4,-2,0],
+	[3,0,1,-1,3,-1,6,4],
+	[4,2,0,0,6,1,2,2],
+	[0,2,5,2,2,3,2,1],
+	[5,0,0,0,3,0,5,6],
+	[2,3,1,3,4,2,1,2]
+]
+const SKILLS=["Teamfighting","Mechanics","Decision Making","Adaptability","Communication","Consistency","Champion Pool","Mental"]
+
+static func draft(lineup:Array,opponents:Array,plan:int,seed_value:int,used:Dictionary,previous:Array=[])->Array:
+	var roll:=RandomNumberGenerator.new()
+	roll.seed=seed_value
+	var picks:Array=["","","","",""]
+	var composition:Dictionary={}
+	for role in [0,3,1,2,4]:
+		var starter:Dictionary=lineup[role]
+		var rival:Dictionary=opponents[role]
+		var pressure:bool=float(rival.ratings.Mechanics)>float(starter.ratings.Mechanics)+4.0
+		var best:float=-INF
+		for option in pools[role]:
+			if used.has(option): continue
+			var kind:=style_id(role,option)
+			var score:float=roll.randf_range(0,7)+float(PLAN_BIAS[plan][kind])
+			score+=clampf((float(starter.ratings[SKILLS[kind]])-75.0)*.10,-2.0,2.0)
+			if option==starter.champion: score+=1.2
+			if option in previous: score-=30
+			if pressure and kind in [0,4,5]: score+=1.6
+			if composition.has(kind): score-=1.5
+			if plan==4 and role==0 and kind==2: score+=12
+			if plan==6 and role==2 and kind in [3,4,5]: score+=6
+			if plan==5 and role==3 and kind==6: score+=9
+			if role==4 and not composition.has(0) and kind in [0,7]: score+=6
+			if score>best:
+				best=score
+				picks[role]=option
+		used[picks[role]]=true
+		composition[style_id(role,picks[role])]=true
+	return picks

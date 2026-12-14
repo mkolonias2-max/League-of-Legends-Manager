@@ -80,6 +80,7 @@ func run():
 	root.add_child(arena)
 	check(arena.champs[0].size()==5 and arena.champs[1].size()==5,"3D champions created")
 	check(arena.towers[0].size()==3 and arena.towers[1].size()==3,"Three turret lanes rendered")
+	await combat_checks(arena)
 	arena.skip()
 	check(arena.ended and not arena.finish_btn.disabled,"Instant broadcast result finishes")
 	root.remove_child(arena)
@@ -100,6 +101,8 @@ func run():
 		manager.show_page(page)
 		check(manager.page==page,"Management page: "+page)
 	await slot_checks(state,manager)
+	check(state.delete_slot(4),"Free test slot")
+	nickname_checks(state,manager)
 	root.remove_child(manager)
 	manager.free()
 	print("Rift Manager checks: %d failures" % failures)
@@ -138,7 +141,7 @@ func slot_checks(state,manager):
 	state.data.plan=4
 	state.save_game()
 	check(state.prepare_match(),"Prepare match before switching")
-	check(not state.choose_champion(int(state.team().roster[2]),"Azir"),"Draft locked during pending match")
+	check(state.preview_draft()==state.data.pending.result.players[0].map(func(p): return p.champion),"Draft locked during pending match")
 	var pending_seed:int=state.rng.state
 	var result=JSON.parse_string(JSON.stringify(state.data.pending.result))
 	tap(manager,"Saves  ·  2")
@@ -228,12 +231,117 @@ func draft_checks(state,manager):
 	var front_mod=state.Champions.modifiers(front.players[0],4)
 	var split_mod=state.Champions.modifiers(split.players[0],4)
 	check(front_mod.fight>split_mod.fight and split_mod.split>front_mod.split,"Vanguard and duelist trade-offs")
-	manager.select_draft_role(2)
-	var mid_id=int(state.team().roster[2])
-	manager.draft_pick(mid_id,"Ahri")
-	check(state.load_game() and state.player(mid_id).champion=="Ahri","Saved draft persists")
-	check(not state.choose_champion(mid_id,"Not a champion"),"Invalid pick rejected")
-	var top_id=int(state.team().roster[0])
-	check(state.choose_champion(top_id,"Akali") and not state.choose_champion(mid_id,"Akali"),"No duplicate flex picks")
+	var rng0:int=state.rng.state
+	var preview:Array=state.preview_draft()
+	check(preview.size()==5 and preview==state.preview_draft() and rng0==state.rng.state,"Draft preview is stable")
+	check(buttons(manager,"Draft").is_empty() and buttons(manager,"Edit draft").is_empty(),"No manual draft navigation")
+	for i in range(5): check(preview[i] in state.Champions.pools[i],"Legal auto draft role")
+	check(state.load_game() and preview==state.preview_draft(),"Draft preview survives reload")
+	state.data.plan=4
+	check(state.Champions.style(0,state.preview_draft()[0])=="Duelist","Split push favours duelists")
+	state.data.plan=5
+	check(state.Champions.style(3,state.preview_draft()[3])=="Carry","Protect ADC supports a carry")
+	state.data.plan=0
+	var previous:Array=state.previous_picks(int(state.data.club))
+	for pick in preview: check(pick not in previous,"Fresh champions after playing a fixture")
 	manager.show_page("Overview")
-	print("Checked 173 champions, 244 role choices and unique picks.")
+	check(state.prepare_match(),"Prepare after draft preview")
+	check(preview==state.data.pending.result.players[0].map(func(p): return p.champion),"Actual draft matches preview")
+	check(state.prepare_match() and state.preview_draft()==preview,"Pending draft locked")
+	state.data.pending={}
+	state.pending_match={}
+	state.save_game()
+	print("Checked automatic drafting, tactics, 173 champions, 244 role choices and unique picks.")
+
+func combat_checks(arena):
+	var sequence=preload("res://combat/sequence.gd")
+	arena.set_process(false)
+	check(arena.speed==1.0 and arena.SECONDS_PER_MINUTE>3.0,"Slower default 1x")
+	arena.set_speed(.5)
+	for i in range(30): arena._process(.20)
+	check(arena.at==0,"Half-speed clock")
+	for i in range(6): arena._process(.20)
+	check(arena.at==1,"Minute ticks at reduced rate")
+	arena.set_speed(1)
+	var visited:Dictionary={}
+	for i in range(1,arena.timeline.size()):
+		var f:Dictionary=arena.timeline[i]
+		var prev:Dictionary=arena.timeline[i-1]
+		var entry:Dictionary=sequence.build(f,prev)
+		if entry.is_empty(): continue
+		visited[entry.kind]=true
+		var ledger:Array=[0,0]
+		var down={}
+		for c in entry.casts:
+			check(not down.has(c.src) and not down.has(c.dst),"No action after elimination")
+			if c.ko:
+				down[c.dst]=true
+				if c.dst!=10: ledger[int(c.src/5)]+=1
+			check(c.after>=0 and c.after<=entry.hp[c.dst],"HP limits")
+		for side in range(2):
+			check(ledger[side]==int(f.kills[side])-int(prev.kills[side]),"Every takedown shown")
+		if entry.kind!="fight":
+			check(entry.casts.back().src==entry.side*5+1 and entry.casts.back().dst==10 and entry.casts.back().after==0,"Correct team secures objective")
+		arena.apply_frame(i-1,true)
+		arena.next_frame()
+		check(arena.study.active and not arena.hud.visible and arena.study.fighters.size()==10,"Pop-up opens with ten combatants")
+		arena._process(.14)
+		arena.toggle_play()
+		arena._process(.15)
+		check(is_equal_approx(arena.study.cursor,.14) and arena.at==i-1,"Pause holds both clocks")
+		arena.replay_scene()
+		check(arena.playing and arena.study.cursor==0,"Restart scene")
+		for step in range(12):
+			arena.study.seek(step*.72)
+		arena.study.seek(entry.duration-.02)
+		arena._process(.07)
+		check(not arena.study.active and arena.at==i and arena.hud.visible,"Return to map at matching frame")
+		arena.replay_scene()
+		check(arena.study.active,"Replay last scene")
+		arena.finish_scene()
+		check(arena.at==i,"Replay never settles an extra minute")
+		await process_frame
+	check(visited.has("fight") and visited.has("dragon"),"Teamfight and objective scenes")
+	arena.open_scene(5,true)
+	arena.skip()
+	check(not arena.study.active and arena.ended and arena.finish_btn.visible,"Instant result during a scene")
+	print("Checked 3D encounter controls, kill records and objectives ",visited.keys())
+
+func nickname_checks(state,manager):
+	check(state.fresh(2,3),"New nickname test career")
+	var ids=[int(state.data.youth[0]),int(state.data.market[-1]),int(state.data.market[-2])]
+	var old=["Academy #231","Trialist #317","Trialist 321"]
+	for i in range(3):
+		check(state.sign(ids[i]).contains("signed"),"Signing before migration")
+		state.player(ids[i]).name=old[i]
+	check(state.promote(ids[0])=="Starting lineup updated.","Signed starter")
+	state.prepare_match()
+	state.finish_pending()
+	state.prepare_match()
+	var totals=state.data.pending.result.kills.duplicate()
+	var stats=JSON.parse_string(JSON.stringify(state.player(ids[0]).stats))
+	var save_path="user://legacy_test.json"
+	check(state.export_career(save_path) and state.import_career(save_path,4),"Restore numbered signings from exported file")
+	var seen:Dictionary={}
+	for p in state.data.players:
+		check(not state.Handles.placeholder(p.name),"No placeholder names after migration")
+		if p.id>=310: check(not seen.has(p.name.to_lower()),"New nicknames are unique")
+		seen[p.name.to_lower()]=true
+	for i in range(3):
+		check(state.player(ids[i]).name!=old[i],"Replaced old nickname")
+		manager.show_page("Squad")
+		manager.profile(ids[i])
+		tap(manager,"Edit nickname")
+		var field=manager.find_children("*","LineEdit",true,false)[0]
+		field.text=["Night Sky","Silver Fox","Ocean Moon"][i]
+		tap(manager,"Save nickname")
+	check(state.load_game(4) and state.player(ids[1]).name=="Silver Fox" and state.player(ids[2]).name=="Ocean Moon","Nickname changes survive reload")
+	check(state.player(ids[0]).stats==stats and state.pending_match.result.players[0][0].name=="Night Sky","Existing stats and pending name survive")
+	check(state.pending_match.result.timeline[0].players[0][0].name=="Night Sky","Pending timeline names updated")
+	check(int(state.pending_match.result.kills[0])==int(totals[0]) and int(state.pending_match.result.kills[1])==int(totals[1]),"No pending reroll after rename")
+	check(state.rename_player(ids[1]," night sky ")!="" and state.rename_player(ids[2],"  ")!="","Reject duplicate or blank")
+	state.finish_pending()
+	check(state.promote(ids[1])=="Starting lineup updated.","Loaded reserve promotion works")
+	var free_id=int(state.data.market.back())
+	check(state.sign(free_id).contains("signed"),"Loaded free agent can be signed")
+	print("Checked old starter, two bench players, manual rename and imported career")

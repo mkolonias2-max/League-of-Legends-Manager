@@ -39,8 +39,8 @@ func run():
 	await capture("03-Overview")
 	manager.profile(int(state.team().roster[2]))
 	await capture("04-Profile")
-	manager.select_draft_role(2)
-	await capture("05-Draft")
+	manager.edit_name(int(state.team().roster[2]))
+	await capture("05-Nickname")
 	for page in ["Squad","Free agents","Academy","Training","Tactics","Standings","History"]:
 		manager.show_page(page)
 		await capture(page.replace(" ","-"))
@@ -58,11 +58,54 @@ func run():
 	if state.prepare_match():
 		var arena=load("res://Match.tscn").instantiate()
 		root.add_child(arena)
-		arena.playing=false
+		arena.toggle_play()
 		arena.apply_frame(18,true)
 		await capture("06-Match")
+		await capture_fights(arena,false)
 		arena.skip()
 		await capture("Final")
 		root.remove_child(arena)
 		arena.free()
+	# A second, fixed effects test lineup exercises every primary magic type.
+	var blue=state.team_lineup(2)
+	var red=state.team_lineup(1)
+	for i in range(5):
+		blue[i].champion=["Ornn","Volibear","Lux","Ashe","Nami"][i]
+		red[i].champion=["Gwen","Brand","Anivia","Kai'Sa","Leona"][i]
+	var battle
+	for seed_id in range(20):
+		battle=state.MatchSim.play(blue,red,3,5,seed_id,true)
+		if int(battle.duration)>=30: break
+	state.pending_match={"opponent":1,"result":battle}
+	var effects_arena=load("res://Match.tscn").instantiate()
+	root.add_child(effects_arena)
+	effects_arena.set_process(false)
+	await capture_fights(effects_arena,true)
+	root.remove_child(effects_arena)
+	effects_arena.free()
 	quit()
+
+func capture_fights(arena,effects:bool):
+	var seen={}
+	arena.set_process(false)
+	for i in range(1,arena.timeline.size()):
+		var f=arena.timeline[i]
+		if not f.has("encounter"): continue
+		var kind=f.encounter.kind
+		if seen.has(kind): continue
+		seen[kind]=true
+		arena.apply_frame(i-1,true)
+		arena.open_scene(i,false)
+		if not effects:
+			arena.study.seek(4.09 if kind=="dragon" else 5.38)
+			await capture("07-"+kind.capitalize())
+		elif kind=="fight":
+			for c in arena.study.log_data.casts:
+				if c.fx in ["ice","fire","beam","storm"] and not seen.has(c.fx) and c.hit>1.8:
+					seen[c.fx]=true
+					arena.study.seek(c.hit+(.36 if c.fx=="ice" else -.089))
+					await capture("08-"+c.fx.capitalize())
+		elif kind=="baron":
+			arena.study.seek(arena.study.log_data.duration-2.02)
+			await capture("09-Smite")
+		arena.finish_scene()

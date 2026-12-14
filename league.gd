@@ -13,6 +13,7 @@ const SPECIAL=[
 const Champions=preload("res://champions.gd")
 const PLANS=["Balanced","Early aggression","Scale late","Objective control","Split push","Protect ADC","Play through mid"]
 const TRAITS=["Exceptional trainer","Average trainer","Poor trainer"]
+const Handles=preload("res://handles.gd")
 const Careers = preload("res://career_store.gd")
 var active_slot := 0
 var save_failed := false
@@ -65,9 +66,11 @@ func load_game(slot:int=0) -> bool:
 	if record.is_empty():
 		return false
 	data = record.career
+	var migrated:int=Handles.migrate(data)
 	rng.state = int(str(data.rng))
 	_activate(slot, record.recovered)
 	slot_previews[slot] = _preview(data, record.recovered, record.modified)
+	if migrated>0: save_game()
 	return true
 
 func _write(slot:int, backup:bool=false) -> bool:
@@ -160,20 +163,30 @@ func add_player(n:String,role:int,base:int,age:int,club:int,prospect:bool)->int:
 	data.players.append(p)
 	return id
 
-func champion_taken(role:int,pick:String)->bool:
-	for raw in team().roster:
-		var starter:=player(int(raw))
-		if int(starter.role)!=role and starter.champion==pick: return true
-	return false
+func new_handle()->String:
+	return Handles.generate(data.players.size(),Handles.taken(data.players),int(data.club)+1)
 
-func choose_champion(id:int,pick:String)->bool:
-	if not data.pending.is_empty() or id<0 or id>=data.players.size(): return false
+func rename_player(id:int,value:String)->String:
+	if id<0 or id>=data.players.size(): return "Player unavailable."
 	var p:=player(id)
-	var role:=int(p.role)
-	if int(p.team)!=int(data.club) or not Champions.profiles[role].has(pick): return false
-	if champion_taken(role,pick): return false
-	p.champion=pick
-	return save_game()
+	if int(p.team)!=int(data.club) and not data.youth.has(id) and not data.market.has(id):
+		return "Choose a player in your squad, academy or free agents."
+	var handle:=value.strip_edges()
+	if handle.length()<1 or handle.length()>16 or Handles.placeholder(handle):
+		return "Choose a unique nickname between 1 and 16 characters."
+	for i in range(handle.length()):
+		var c:=handle.unicode_at(i)
+		if c<32 or (c>=127 and c<=159) or c in [8203,8204,8205,8232,8233,65279] or (c>=8234 and c<=8238) or (c>=8294 and c<=8297):
+			return "Please use visible characters."
+	if Handles.taken(data.players,id).has(handle.to_lower()):
+		return "That nickname is already taken."
+	var old:=str(p.name)
+	if old!=handle:
+		p.name=handle
+		Handles.sync_names(data,{id:old})
+		pending_match=data.pending.duplicate(true)
+	save_game()
+	return ""
 
 func player(id:int)->Dictionary:
 	return data.players[id]
@@ -202,7 +215,7 @@ func seed_market():
 func create_market(count:int):
 	for i in range(count):
 		var role:int=i%5
-		var id:int=add_player("Trialist %03d" % data.players.size(),role,rng.randi_range(65,86),rng.randi_range(20,29),-1,false)
+		var id:int=add_player(new_handle(),role,rng.randi_range(65,86),rng.randi_range(20,29),-1,false)
 		data.market.append(id)
 
 func youth_intake():
@@ -211,7 +224,7 @@ func youth_intake():
 	for i in range(8):
 		var base:int=rng.randi_range(60,73)
 		if rng.randf()<0.16: base=rng.randi_range(75,84)
-		var id:int=add_player("Academy %03d" % data.players.size(),i%5,base,rng.randi_range(17,19),-1,true)
+		var id:int=add_player(new_handle(),i%5,base,rng.randi_range(17,19),-1,true)
 		data.youth.append(id)
 
 func reroll_youth()->String:
@@ -345,12 +358,45 @@ func team_lineup(id:int)->Array:
 	for raw in data.teams[id].roster: result.append(player(int(raw)).duplicate(true))
 	return result
 
+func fixture_seed(club:int,opp:int,plan:int)->int:
+	return ("%s/%d/%d/%d/%d/%d"%[data.stage,int(data.year),int(data.week),club,opp,plan]).hash()
+
+func previous_picks(id:int)->Array:
+	for r in data.history:
+		if int(r.a)==id or int(r.b)==id:
+			var side:int=0 if int(r.a)==id else 1
+			var picks:Array=[]
+			for p in r.players[side]: picks.append(p.champion)
+			return picks
+	return []
+
+func preview_draft()->Array:
+	var own:int=int(data.club)
+	var opp:=next_opponent()
+	if not data.pending.is_empty():
+		var locked:Array=[]
+		for p in data.pending.result.players[0]: locked.append(p.champion)
+		return locked
+	if opp<0: return []
+	return Champions.draft(team_lineup(own),team_lineup(opp),active_plan(),fixture_seed(own,opp,active_plan()),{},previous_picks(own))
+
+func simulate(a:int,b:int,plan_a:int,plan_b:int,watch:bool)->Dictionary:
+	var left:=team_lineup(a)
+	var right:=team_lineup(b)
+	var used:Dictionary={}
+	var own_picks:=Champions.draft(left,right,plan_a,fixture_seed(a,b,plan_a),used,previous_picks(a))
+	var other_picks:=Champions.draft(right,left,plan_b,fixture_seed(b,a,plan_b),used,previous_picks(b))
+	for role in range(5):
+		left[role].champion=own_picks[role]
+		right[role].champion=other_picks[role]
+	return MatchSim.play(left,right,plan_a,plan_b,rng.randi(),watch)
+
 func prepare_match()->bool:
 	var opp:int=next_opponent()
 	if opp<0 or data.stage=="Offseason": return false
 	if data.pending.is_empty():
 		var own:int=int(data.club)
-		var result:Dictionary=MatchSim.play(team_lineup(own),team_lineup(opp),active_plan(),rng.randi_range(0,PLANS.size()-1),rng.randi(),true)
+		var result:Dictionary=simulate(own,opp,active_plan(),rng.randi_range(0,PLANS.size()-1),true)
 		data.pending={"opponent":opp,"result":result}
 		save_game()
 	pending_match=data.pending.duplicate(true)
@@ -388,7 +434,7 @@ func settle_week(use_pending:bool=false):
 			var other:int=b if a==int(data.club) else a
 			winners.append(record_game(int(data.club),other,data.pending.result))
 		else:
-			result=MatchSim.play(team_lineup(a),team_lineup(b),rng.randi_range(0,6),rng.randi_range(0,6),rng.randi(),false)
+			result=simulate(a,b,rng.randi_range(0,6),rng.randi_range(0,6),false)
 			winners.append(record_game(a,b,result))
 	data.pending={}
 	pending_match={}
