@@ -27,6 +27,9 @@ jobs:
           mkdir -p "$HOME/.local/share/godot/export_templates"
           mv /tmp/templates/templates "$HOME/.local/share/godot/export_templates/4.4.1.stable"
       - uses: android-actions/setup-android@v3
+        with:
+          # The action's default also requests the discontinued "tools" package.
+          packages: 'platform-tools'
       - name: Configure SDK and signing
         run: |
           set -eux
