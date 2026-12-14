@@ -72,7 +72,7 @@ func run():
 		await tap("Close")
 	await click(1150,302)
 	check(ui.page=="Standings","Eclipse")
-	await click(111,135)
+	await click(111,121)
 	check(ui.page=="Overview","Return")
 	await click(527,96)
 	check(ui.page=="Tactics","Active plan")
@@ -81,7 +81,7 @@ func run():
 		var point=Vector2(532,409)+Vector2.from_angle(rad)*Vector2(235,202)
 		await click(point.x,point.y)
 		check(int(state.data.plan)==i,"Plan "+str(i))
-	await click(109,135)
+	await click(109,121)
 	state.data.last_training=["Rook improved Mechanics to 90","Juniper improved Communication to 93"]
 	await click(351,675)
 	check(ui.page=="Training","Go to training")
@@ -92,9 +92,9 @@ func run():
 		check(box.end.y<=703 and box.position.y>=140,"All five starters fit with two training reports")
 		for mode in ["normal","pressed","hover","disabled"]:
 			check(absf(picker.get_theme_stylebox(mode).skew.x)*box.size.y<=8.0,"Training options stay within row margins")
-	var targets=["Overview","Squad","Free agents","Academy","Training","Tactics","Standings","History"]
-	for i in range(8):
-		await click(111,135+i*64)
+	var targets=["Overview","Squad","Free agents","Academy","Training","Tactics","Staff","Standings","History"]
+	for i in range(9):
+		await click(111,121+i*60)
 		check(ui.page==targets[i],"Menu "+str(i))
 		if i==3:
 			var visible=0

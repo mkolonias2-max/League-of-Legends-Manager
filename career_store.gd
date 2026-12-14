@@ -1,5 +1,7 @@
 extends RefCounted
 
+const Staff=preload("res://staff.gd")
+const Draft=preload("res://draft.gd")
 const SLOT_COUNT := 5
 const LAST_PLAYED := "user://last_career.txt"
 # Keep the original autosave and backup in place as slot 1.
@@ -61,17 +63,36 @@ static func read_career(path:String) -> Dictionary:
 	for week in value.schedule:
 		if not week is Array or not _valid_fixtures(week,team_count): return {}
 	if not _valid_fixtures(value.playoff,team_count): return {}
-	for team in value.teams:
+	var incomplete:=false
+	for team_index in range(team_count):
+		var team=value.teams[team_index]
 		if not team is Dictionary or not team.has_all(["name","tag","region","wins","losses","bench","roster"]):
 			return {}
 		if not team.roster is Array or team.roster.size() != 5 or not team.bench is Array:
 			return {}
-		for id in team.roster + team.bench:
+		for id in team.roster:
+			if id==-1 and team_index==int(value.club) and team.get("custom",false)==true:
+				incomplete=true
+				continue
 			if not _valid_index(id,player_count): return {}
+		for id in team.bench:
+			if not _valid_index(id,player_count): return {}
+	if not Staff.valid(value): return {}
+	if value.has("draft_manual") and not value.draft_manual is bool: return {}
+	if value.has("draft") and not value.draft is Array: return {}
+	if not value.get("draft",[]).is_empty():
+		if incomplete or not value.pending.is_empty() or value.stage=="Offseason": return {}
+		var matches:Array=value.playoff if value.stage=="World playoffs" else value.schedule[int(value.week)]
+		var lead:=-1
+		for couple in matches:
+			if int(couple[0])==int(value.club): lead=0
+			elif int(couple[1])==int(value.club): lead=1
+		if lead<0 or not Draft.new([],[],[],0,lead).replay(value.draft): return {}
+	if incomplete and not value.pending.is_empty(): return {}
 	for id in value.market+value.youth:
 		if not _valid_index(id,player_count): return {}
 	# JSON decodes numbers as floats. Array.has and erase compare IDs by type.
-	var collections:Array=[value.market,value.youth]
+	var collections:Array=[value.market,value.youth,value.get("scouted",[])]
 	for team in value.teams:
 		collections.append_array([team.roster,team.bench])
 	for ids in collections:

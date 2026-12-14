@@ -11,7 +11,7 @@ const ORANGE=Color("#fa5d32")
 const LINE=Color("#777057")
 const TWILIGHT=Color("#112b45")
 const ROLE=[Color("#ffb443"),Color("#43d6a4"),Color("#d49cff"),Color("#ff7556"),Color("#66e9ee")]
-const STOPS=[Vector2(49,135),Vector2(39,199),Vector2(55,263),Vector2(34,327),Vector2(51,391),Vector2(41,455),Vector2(58,519),Vector2(41,583)]
+const STOPS=[Vector2(39,121),Vector2(35,181),Vector2(42,241),Vector2(38,301),Vector2(34,361),Vector2(41,421),Vector2(38,481),Vector2(35,541),Vector2(40,601)]
 var shape:String
 var tone:Color=GOLD
 var value:float=0
@@ -23,7 +23,7 @@ var stars:Array=[]
 
 func _ready():
 	mouse_filter=Control.MOUSE_FILTER_IGNORE
-	set_process(shape in ["lights","orbit","needle"])
+	set_process(shape in ["lights","orbit","needle","route","halo"])
 	if shape=="lights":
 		var r=RandomNumberGenerator.new()
 		r.seed=86007
@@ -104,6 +104,84 @@ func medal(p:Vector2,r:float):
 		circle(p,r-8,Color(tone,.54))
 	if phase!=0: star(p+Vector2(r*.31,-r*.22),r*.16,LIGHT)
 
+static var mist:GradientTexture2D
+const RAYS=[Color("#72fff0"),Color("#98c8ff"),Color("#cba3ff"),Color("#85facc"),Color("#89cdff"),Color("#d4afff"),Color("#ffcf99"),Color("#96efff"),Color("#b2adff")]
+
+func glow(p:Vector2,extent:Vector2,colour:Color):
+	if not mist:
+		var g=Gradient.new()
+		g.offsets=PackedFloat32Array([0,.17,.48,.8,1])
+		g.colors=PackedColorArray([Color.WHITE,Color(1,1,1,.76),Color(1,1,1,.32),Color(1,1,1,.055),Color(1,1,1,0)])
+		mist=GradientTexture2D.new()
+		mist.gradient=g
+		mist.width=128
+		mist.height=128
+		mist.fill=GradientTexture2D.FILL_RADIAL
+		mist.fill_from=Vector2(.5,.5)
+		mist.fill_to=Vector2(1,.5)
+	draw_texture_rect(mist,Rect2(p-extent*.5,extent),false,colour)
+
+func halo(p:Vector2,r:float,hue:Color,active:bool,phase:float):
+	var turn:=time*.45+phase
+	var shine:=.5+.5*sin(turn*2)
+	glow(p,Vector2.ONE*r*(4.4+.22*shine),Color(hue,.56 if active else .24))
+	glow(p,Vector2.ONE*r*2.7,Color(hue,.59 if active else .26))
+	draw_circle(p,r,Color("#08132ce4"),true,-1,true)
+	glow(p+Vector2(-1,5),Vector2(r*2,r*1.7),Color(hue,.55 if active else .21))
+	circle(p,r-1,Color(hue,.72 if active else .35),.9)
+	draw_arc(p,r+2,turn,turn+2.35,27,Color(hue,.86),1,true)
+	draw_arc(p,r+2,turn+PI,turn+PI+2.5,27,Color(hue,.46),1,true)
+	ellipse(p,Vector2(r*1.34,r*.76),Color(hue,.35 if active else .21),-.68+.16*sin(turn))
+	for k in range(2):
+		var spot:=p+Vector2.from_angle(turn+k*PI)*(r+2)
+		glow(spot,Vector2(27,20),Color(hue,.86))
+		star(spot,(8.5 if active else 4.3)+1.2*shine,Color.WHITE)
+	if active:
+		for k in [0,1]:
+			var tip:=p+Vector2.from_angle(float(k)*PI-PI*.5)*(r+4)
+			diamond(tip,4.0,Color.WHITE,.52)
+
+func aurora():
+	# Aurora threads move behind a stationary column of tap targets.
+	for n in range(7):
+		var path:=PackedVector2Array()
+		for step in range(64):
+			var y:=float(step)*9+77
+			var x:=34+sin(y*.019+time*.29+n*.24)*15+sin(y*.035-time*.4+n*.4)*4
+			path.append(Vector2(x,y))
+		draw_polyline(path,Color(RAYS[n],.068 if n not in [1,5] else .2),.9 if n%2 else 1.65,true)
+	var at:Vector2=STOPS[index]
+	var col:Color=RAYS[index]
+	glow(Vector2(102,at.y),Vector2(240,78),Color(col,.32))
+	for i in range(9):
+		var p:Vector2=STOPS[i]
+		var c:Color=RAYS[i]
+		var live:=i==index
+		glow(Vector2(98,p.y+5),Vector2(181,42),Color(c,.18 if live else .055))
+		if live:
+			for n in range(5):
+				var ribbon:=PackedVector2Array()
+				var colors:=PackedColorArray()
+				for step in range(46):
+					var t:=step/45.0
+					var x:=p.x-23+t*(216-p.x)
+					var y:=p.y+sin(PI*t)*(20+4*sin(8*t+time+n*.54))*(1 if n<3 else -1)
+					ribbon.append(Vector2(x,y))
+					colors.append(Color(c,.08+sin(PI*t)*(.44 if n in [0,3] else .18)))
+				draw_polyline_colors(ribbon,colors,1.1,true)
+			var tip:=Vector2(191,p.y)
+			glow(tip,Vector2(44,55),Color(c,.36))
+			star(tip,9+sin(time*2.0)*2,Color.WHITE)
+			diamond(tip,5,c,.48)
+		halo(p,20 if live else 16,c,live,i*1.28)
+	for i in range(45):
+		var y:=fposmod(i*48.722-time*(3+i%6),542.0)+88
+		var point:=Vector2(30+24*sin(i*7.31+time*.24)+i%3*13,y)
+		var pulse:float=.48+.45*sin(i*.86+time*1.4)
+		star(point,1.4+pulse*2.1,Color(RAYS[i%9],pulse))
+	draw_arc(Vector2(-1381,355),1583,-.23,.23,80,Color(BLUE,.36),1.2,true)
+	draw_arc(Vector2(-1376,355),1583,-.23,.23,80,Color("#bfafff48"),1,true)
+
 func _draw():
 	var w:float=size.x
 	var h:float=size.y
@@ -136,29 +214,9 @@ func _draw():
 				tile(PackedVector2Array([center,tip,center-shoulder]),ORANGE if i%2==0 else GOLD.darkened(.29),clear)
 			draw_circle(center,r*.224,INK)
 			draw_circle(center,r*.137,ORANGE)
-		"route":
-			# A navigable constellation. The active point is a small eclipse.
-			var path:=PackedVector2Array([Vector2(49,84)])
-			for stop in STOPS: path.append(stop)
-			path.append(Vector2(49,641))
-			draw_polyline(path,Color("#b28a52c9"),1.15,true)
-			for j in range(8):
-				var at:Vector2=STOPS[j]
-				var active:bool=j==index
-				if active:
-					draw_circle(at,23,Color("#1b2737"),true,-1,true)
-					circle(at,22,GOLD,1.1)
-					draw_circle(at,18.3,ORANGE,true,-1,true)
-					line(at+Vector2(31,21),Vector2(184,at.y+21),GOLD)
-					diamond(Vector2(184,at.y+21),3,GOLD)
-				else:
-					draw_circle(at,16.9,INK,true,-1,true)
-					circle(at,16.5,Color("#997850"),1.02)
-				if j<7: star(at.lerp(STOPS[j+1],.5),4,GOLD)
-			star(path[0],6,LIGHT)
-			star(path[-1],6,LIGHT)
-			draw_arc(Vector2(-1381,355),1583,-.23,.23,80,Color(GOLD,.52),1.2,true)
-			draw_arc(Vector2(-1376,355),1583,-.23,.23,80,Color(GOLD,.21),1,true)
+		"route": aurora()
+		"halo": halo(center,w*.42,tone,lit,float(index))
+		"bloom": glow(center,size,tone)
 		"rule":
 			line(Vector2(0,h*.5),Vector2(w,h*.5),Color(tone,.55))
 			for v in [0,w]: diamond(Vector2(v,h*.5),3.7,tone)
