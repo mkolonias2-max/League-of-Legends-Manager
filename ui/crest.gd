@@ -20,6 +20,8 @@ func poly(points:Array,color:Color):
 	for i in range(0,points.size(),2):
 		verts.append(Vector2(points[i],points[i+1]))
 	draw_colored_polygon(verts,color)
+	verts.append(verts[0])
+	draw_polyline(verts,color,1.0,true)
 
 func _draw():
 	draw_set_transform(Vector2.ZERO,0,size/100.0)

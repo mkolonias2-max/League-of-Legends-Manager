@@ -44,9 +44,11 @@ func run():
 	for page in ["Squad","Free agents","Academy","Training","Tactics","Standings","History"]:
 		manager.show_page(page)
 		await capture(page.replace(" ","-"))
-	if state.data.history.size()>0:
-		manager.box_score(state.data.history[0])
-		await capture("Report")
+	for entry in state.data.history:
+		if int(entry.a)==int(state.data.club) or int(entry.b)==int(state.data.club):
+			manager.box_score(entry)
+			await capture("Report")
+			break
 	state.fresh(1,2)
 	state.load_game(1)
 	manager.open_saves()

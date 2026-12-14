@@ -24,6 +24,15 @@ static func remember(slot:int):
 		file.store_string(str(slot))
 		file.close()
 
+static func _valid_index(raw, count:int) -> bool:
+	return (raw is float or raw is int) and raw >= 0 and raw < count and raw == int(raw)
+
+static func _valid_fixtures(fixtures:Array, count:int) -> bool:
+	for pair in fixtures:
+		if not pair is Array or pair.size()!=2: return false
+		if not _valid_index(pair[0],count) or not _valid_index(pair[1],count): return false
+	return true
+
 static func read_career(path:String) -> Dictionary:
 	if not FileAccess.file_exists(path):
 		return {}
@@ -38,21 +47,41 @@ static func read_career(path:String) -> Dictionary:
 			return {}
 	if not value.get("pending") is Dictionary or not value.get("opponent_plans") is Dictionary:
 		return {}
-	if not (value.club is float or value.club is int) or int(value.club) < 0 or int(value.club) >= value.teams.size():
+	var team_count:int=value.teams.size()
+	var player_count:int=value.players.size()
+	if not _valid_index(value.club,team_count) or not _valid_index(value.plan,7):
 		return {}
+	if value.stage not in ["Regional","World playoffs","Offseason"] or not str(value.rng).is_valid_int():
+		return {}
+	for key in ["cash","year","week"]:
+		if not (value[key] is float or value[key] is int): return {}
+	if value.week<0 or (value.stage=="Regional" and value.week>=value.schedule.size()): return {}
+	for key in value.opponent_plans:
+		if not _valid_index(value.opponent_plans[key],7): return {}
+	for week in value.schedule:
+		if not week is Array or not _valid_fixtures(week,team_count): return {}
+	if not _valid_fixtures(value.playoff,team_count): return {}
 	for team in value.teams:
 		if not team is Dictionary or not team.has_all(["name","tag","region","wins","losses","bench","roster"]):
 			return {}
 		if not team.roster is Array or team.roster.size() != 5 or not team.bench is Array:
 			return {}
 		for id in team.roster + team.bench:
-			if not (id is float or id is int) or int(id) < 0 or int(id) >= value.players.size():
-				return {}
-			var p = value.players[int(id)]
-			if not p is Dictionary or not p.has_all(["role","name","ratings","stats","potential"]):
-				return {}
-	if not value.pending.is_empty() and not value.pending.has_all(["opponent","result"]):
-		return {}
+			if not _valid_index(id,player_count): return {}
+	for id in value.market+value.youth:
+		if not _valid_index(id,player_count): return {}
+	for p in value.players:
+		if not p is Dictionary or not p.has_all(["id","role","name","ratings","stats","potential","team","trainer","training","age","salary","years","champion"]):
+			return {}
+		if not _valid_index(p.role,5) or not p.ratings is Dictionary or not p.ratings.has(p.training) or not p.stats is Dictionary:
+			return {}
+	if not value.pending.is_empty():
+		var pending:Dictionary=value.pending
+		if not _valid_index(pending.get("opponent"),team_count) or not pending.get("result") is Dictionary:
+			return {}
+		if not pending.result.has_all(["winner","kills","gold","duration","players","timeline","plans"]):
+			return {}
+		if not pending.result.timeline is Array or pending.result.timeline.is_empty(): return {}
 	return value
 
 # Resolve the backup independently for each slot. Never replace a good backup
@@ -108,3 +137,19 @@ static func erase(slot:int) -> bool:
 	if last_played() == slot:
 		remember(0)
 	return true
+
+# Only write outside the private slots after the user picks a destination.
+static func export_career(path:String, career:Dictionary) -> bool:
+	if path.is_empty() or career.is_empty(): return false
+	var absolute := ProjectSettings.globalize_path(path).simplify_path()
+	for slot in range(1,SLOT_COUNT+1):
+		var main := ProjectSettings.globalize_path(path_for(slot))
+		if absolute in [main, main+".bak", main+".tmp"]: return false
+	var bytes := JSON.stringify(career).to_utf8_buffer()
+	var file := FileAccess.open(path,FileAccess.WRITE)
+	if not file: return false
+	file.store_buffer(bytes)
+	file.flush()
+	var ok := file.get_error()==OK and file.get_length()==bytes.size()
+	file.close()
+	return ok

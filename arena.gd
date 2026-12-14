@@ -86,7 +86,7 @@ func material(c:Color,glow:bool=false)->StandardMaterial3D:
 	if glow:
 		m.emission_enabled=true
 		m.emission=c
-		m.emission_energy_multiplier=0.75
+		m.emission_energy_multiplier=0.49
 	mats[key]=m
 	return m
 
@@ -151,38 +151,109 @@ func distance_to_path(p:Vector3)->float:
 			best=minf(best,p.distance_to(a+d*t))
 	return best
 
+# One draw call per material for the small stones, river glints and low shrubs.
+func scenery_batch(model:Mesh,tint:Color,poses:Array,glow:bool=false):
+	if poses.is_empty(): return
+	var scatter=MultiMesh.new()
+	scatter.transform_format=MultiMesh.TRANSFORM_3D
+	scatter.mesh=model
+	scatter.instance_count=poses.size()
+	for i in range(poses.size()): scatter.set_instance_transform(i,poses[i])
+	var batch=MultiMeshInstance3D.new()
+	batch.multimesh=scatter
+	batch.material_override=material(tint,glow)
+	batch.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	map_root.add_child(batch)
+
+func dress_board():
+	var scatter_rng=RandomNumberGenerator.new()
+	scatter_rng.seed=9881
+	var stones=[[],[],[]]
+	var shrubs=[[],[],[]]
+	var waves=[]
+	# Path segments sit just above the base strip. The small gaps expose the mortar.
+	for lane in PATHS:
+		for i in range(lane.size()-1):
+			var a:Vector3=lane[i]
+			var edge:Vector3=lane[i+1]-a
+			var count:int=roundi(edge.length()/1.08)
+			var angle:float=-atan2(edge.z,edge.x)
+			var normal:Vector3=edge.normalized().cross(Vector3.UP)
+			for k in range(count):
+				var center:Vector3=a+edge*(k+.5)/count
+				for sign in [-1,1]:
+					var pos:Vector3=center+normal*(sign*.62)+Vector3.UP*.213
+					var basis=Basis(Vector3.UP,angle) * Basis.from_scale(Vector3(edge.length()/count-.042,.04,1.19))
+					stones[scatter_rng.randi_range(0,2)].append(Transform3D(basis,pos))
+	var base_box=BoxMesh.new()
+	for i in range(3): scenery_batch(base_box,[Color("#68706b"),Color("#7b7f77"),Color("#737972")][i],stones[i])
+	for i in range(1440):
+		var pos=Vector3(scatter_rng.randf_range(-20,20),0,scatter_rng.randf_range(-20,20))
+		if distance_to_path(pos)<2.06: continue
+		var river:float=absf(pos.x-pos.z)
+		if river<1.6:
+			var size=Vector3(scatter_rng.randf_range(.2,.82),.018,.046)
+			waves.append(Transform3D(Basis(Vector3.UP,-PI/4) * Basis.from_scale(size),pos+Vector3.UP*.14))
+			continue
+		if river<3 or absf(pos.x)+absf(pos.z)>36: continue
+		var height=scatter_rng.randf_range(.22,1.12)
+		var rot=Basis(Vector3.UP,scatter_rng.randf_range(0,TAU))
+		var shape=rot * Basis.from_scale(Vector3(height*.8,height*.55,height))
+		shrubs[scatter_rng.randi_range(0,2)].append(Transform3D(shape,pos+Vector3.UP*.11))
+	scenery_batch(base_box,Color("#41b8c5"),waves,true)
+	var bush=SphereMesh.new()
+	bush.radial_segments=5
+	bush.rings=2
+	for i in range(3): scenery_batch(bush,[Color("#1a4a40"),Color("#305545"),Color("#316451")][i],shrubs[i])
+	# Inlaid rim of the floating board.
+	for sign in [-1.0,1.0]:
+		box(map_root,Vector3(0,-.04,21*sign),Vector3(42.15,.18,.14),Color("#c79b57"))
+		box(map_root,Vector3(21*sign,-.04,0),Vector3(.14,.18,42.15),Color("#c79b57"))
+	for side in range(2):
+		var b:Vector3=Vector3(-17,0,17) if side==0 else Vector3(17,0,-17)
+		var hue:Color=side_colors[side]
+		cylinder(map_root,b+Vector3.UP*.38,3.55,.1,hue.darkened(.32),3.49)
+		cylinder(map_root,b+Vector3.UP*.45,3.26,.1,Color("#20374a"),3.2)
+		cylinder(map_root,b+Vector3.UP*.53,2.4,.08,Color("#d3ae70"),2.37)
+		for i in range(8):
+			var u:float=TAU*i/8.0
+			var offset=Vector3(cos(u)*2.85,.56,sin(u)*2.85)
+			var notch=box(map_root,b+offset,Vector3(.42,.1,.23),hue)
+			notch.rotation.y=-u
+
 func build_world():
 	map_root=Node3D.new()
 	add_child(map_root)
 	var world=WorldEnvironment.new()
 	var env=Environment.new()
 	env.background_mode=Environment.BG_COLOR
-	env.background_color=Color("#08121a")
+	env.background_color=Color("#081829")
 	env.ambient_light_source=Environment.AMBIENT_SOURCE_COLOR
-	env.ambient_light_color=Color("#b8c5ba")
-	env.ambient_light_energy=0.72
+	env.ambient_light_color=Color("#9ab6de")
+	env.ambient_light_energy=0.51
 	world.environment=env
 	add_child(world)
 	var sun=DirectionalLight3D.new()
 	sun.rotation_degrees=Vector3(-56,-38,0)
-	sun.light_energy=1.25
+	sun.light_energy=0.81
+	sun.light_color=Color("#fff2dd")
 	sun.shadow_enabled=true
 	add_child(sun)
-	box(map_root,Vector3(0,-0.65,0),Vector3(43,1,43),Color("#183325"))
-	box(map_root,Vector3(0,-0.13,0),Vector3(41,0.23,41),Color("#304b2e"))
+	box(map_root,Vector3(0,-0.65,0),Vector3(43,1,43),Color("#142b3a"))
+	box(map_root,Vector3(0,-0.13,0),Vector3(41,0.23,41),Color("#214339"))
 	# River valley, pale stone lanes and elevated bank edges.
-	strip(Vector3(-20,0,-20),Vector3(20,0,20),4.4,0.04,Color("#244a4b"),map_root)
-	strip(Vector3(-20,0,-20),Vector3(20,0,20),2.8,0.07,Color("#326b77"),map_root)
+	strip(Vector3(-20,0,-20),Vector3(20,0,20),4.4,0.04,Color("#13525b"),map_root)
+	strip(Vector3(-20,0,-20),Vector3(20,0,20),2.8,0.07,Color("#157c8a"),map_root)
 	for lane in PATHS:
 		for i in range(lane.size()-1):
-			strip(lane[i],lane[i+1],3.7,0.08,Color("#53634b"),map_root)
-			strip(lane[i],lane[i+1],2.65,0.15,Color("#9a9981"),map_root)
+			strip(lane[i],lane[i+1],3.7,0.08,Color("#344342"),map_root)
+			strip(lane[i],lane[i+1],2.65,0.15,Color("#404844"),map_root)
 	for side in range(2):
 		var base:Vector3=Vector3(-17,0,17) if side==0 else Vector3(17,0,-17)
 		var c:Color=side_colors[side]
-		box(map_root,base+Vector3(0,0.14,0),Vector3(7.5,0.42,7.5),Color("#56616a"))
-		cylinder(map_root,base+Vector3(0,0.55,0),2.15,0.45,Color("#8b9b9e"),1.85)
-		nexuses.append(crystal(map_root,base+Vector3(0,1.65,0),0.9,2.4,c))
+		box(map_root,base+Vector3(0,0.14,0),Vector3(7.5,0.42,7.5),Color("#2e4356"))
+		cylinder(map_root,base+Vector3(0,0.55,0),2.15,0.45,Color("#63798c"),1.85)
+		nexuses.append(crystal(map_root,base+Vector3(0,2.25,0),1.0,3.0,c))
 		for lane in range(3):
 			var p:Vector3=path_point(lane,0.15 if side==0 else 0.85)
 			var inhibitor=crystal(map_root,p+Vector3(0,0.9,0),0.43,1.2,c)
@@ -212,11 +283,7 @@ func build_world():
 		jungle_crystals.append(gem)
 	build_pit(Vector3(-6,0,-6),Color("#bd8ce6"),"BARON")
 	build_pit(Vector3(6,0,6),Color("#e7a456"),"DRAGON")
-	for i in range(36):
-		var p=Vector3(local_rng.randf_range(-19,19),0.22,local_rng.randf_range(-19,19))
-		if distance_to_path(p)>1.9: continue
-		var tile=box(map_root,p,Vector3(0.8,0.04,0.35),Color("#b1ae98"))
-		tile.rotation.y=local_rng.randf_range(0,TAU)
+	dress_board()
 	for side in range(2):
 		for role in range(5):
 			var champ=make_champion(side,role)
@@ -237,9 +304,9 @@ func build_turret(pos:Vector3,c:Color)->Node3D:
 	var n=Node3D.new()
 	map_root.add_child(n)
 	n.position=pos
-	cylinder(n,Vector3(0,0.23,0),0.85,0.46,Color("#78868b"),0.70)
-	cylinder(n,Vector3(0,0.91,0),0.48,1.22,Color("#77858b"),0.35)
-	cylinder(n,Vector3(0,1.58,0),0.63,0.32,Color("#adb7b9"),0.48)
+	cylinder(n,Vector3(0,0.23,0),0.85,0.46,Color("#41586a"),0.70)
+	cylinder(n,Vector3(0,0.91,0),0.48,1.22,Color("#2b3d51"),0.35)
+	cylinder(n,Vector3(0,1.58,0),0.63,0.32,Color("#d5a967"),0.48)
 	crystal(n,Vector3(0,2.08,0),0.37,0.92,c)
 	return n
 
@@ -249,8 +316,8 @@ func tree(pos:Vector3,s:float):
 	n.position=pos
 	n.scale=Vector3.ONE*s
 	cylinder(n,Vector3(0,0.62,0),0.15,1.24,Color("#504a3b"))
-	cylinder(n,Vector3(0,1.38,0),0.84,1.6,Color("#244c38"),0.0)
-	cylinder(n,Vector3(0,2.06,0),0.6,1.42,Color("#326046"),0.0)
+	cylinder(n,Vector3(0,1.38,0),0.84,1.6,Color("#104338"),0.0)
+	cylinder(n,Vector3(0,2.06,0),0.6,1.42,Color("#1c5943"),0.0)
 
 func build_pit(pos:Vector3,c:Color,title:String):
 	cylinder(map_root,pos+Vector3(0,0.14,0),2.1,0.32,Color("#6a7470"),1.85)
@@ -266,8 +333,8 @@ func build_pit(pos:Vector3,c:Color,title:String):
 	crystal(monster,Vector3(0,1.5,0),0.35,0.85,c)
 	var tag=Label3D.new()
 	tag.text=title
-	tag.font_size=28
-	tag.pixel_size=0.025
+	tag.font_size=34
+	tag.pixel_size=0.027
 	tag.modulate=c
 	tag.billboard=BaseMaterial3D.BILLBOARD_ENABLED
 	tag.outline_size=6
@@ -297,12 +364,12 @@ func make_champion(side:int,role:int)->Node3D:
 	else:
 		crystal(n,Vector3(0.38,0.96,0),0.19,0.52,ROLE_COLORS[role])
 	var tag=Label3D.new()
-	tag.font_size=28
+	tag.font_size=34
 	tag.outline_size=7
-	tag.pixel_size=0.022
-	tag.modulate=WHITE
+	tag.pixel_size=0.026
+	tag.modulate=side_colors[side].lightened(.38)
 	tag.billboard=BaseMaterial3D.BILLBOARD_ENABLED
-	tag.position=Vector3(0,1.67,0)
+	tag.position=Vector3(0,1.98,0)
 	tag.no_depth_test=true
 	n.add_child(tag)
 	nameplates[side].append(tag)
@@ -336,7 +403,7 @@ func build_hud():
 		var align=HORIZONTAL_ALIGNMENT_LEFT if side==0 else HORIZONTAL_ALIGNMENT_RIGHT
 		var dx=87 if side==0 else 11
 		S.text_at(header,tag+"    /    "+str(result.plans[side]).to_upper(),dx,5,410,31,20,shade,S.NUMBER,align)
-		var counters=S.text_at(header,"",dx,36,410,34,19,WHITE,S.BOLD,align)
+		var counters=S.text_at(header,"",dx,36,410,34,20,WHITE,S.NUMBER,align)
 		objective_lines.append(counters)
 		var column=S.panel_at(base,16+1016*side,106,232,389,Color("#061523ee"),Color(shade,.44))
 		S.text_at(column,"BLUE SIDE" if side==0 else "RED SIDE",15,5,130,33,18,shade,S.NUMBER)
@@ -379,7 +446,7 @@ func apply_frame(index:int,first:bool=false):
 	clock.text="%02d:00" % minutes
 	score.text="%d   –   %d" % [int(f.kills[0]),int(f.kills[1])]
 	for side in range(2):
-		objective_lines[side].text="%.1fk gold    •    %d towers    •    %d dragons    •    %d Baron" % [float(f.gold[side])/1000,int(f.towers[side]),int(f.dragons[side]),int(f.barons[side])]
+		objective_lines[side].text="%.1fk gold   /   %d towers   /   %d dragons   /   %d Baron" % [float(f.gold[side])/1000,int(f.towers[side]),int(f.dragons[side]),int(f.barons[side])]
 	var label_prefix:String=""
 	if int(f.side)>=0: label_prefix=(own_tag if int(f.side)==0 else opp_tag)+"  ·  "
 	headline.text=label_prefix+str(f.event)
@@ -398,7 +465,7 @@ func apply_frame(index:int,first:bool=false):
 			titles[1].text=str(p.champion)
 			titles[2].text="%d CS    ·    %d wards" % [int(p.cs),int(p.wards)]
 			titles[3].text="%d/%d/%d" % [int(p.kills),int(p.deaths),int(p.assists)]
-			nameplates[side][role].text=str(p.champion)
+			nameplates[side][role].text=League.ROLES[role]
 			var location:Vector3=role_location(side,role,f,minutes)
 			destinations[side][role]=location
 			if first: champs[side][role].position=location
@@ -414,7 +481,7 @@ func role_location(side:int,role:int,f:Dictionary,minute:int)->Vector3:
 	if minute<1: p=path_point(lane,0.04 if side==0 else 0.96)
 	if role==1:
 		p=CAMPS[(minute+side*3)%CAMPS.size()]
-	if role==4: p+=Vector3(-0.7*sign,0,0.9*sign)
+	if role==4: p+=Vector3(-1.6*sign,0,1.8*sign)
 	var kind:String=str(f.kind)
 	if kind in ["fight","dragon","baron","gank","nexus"]:
 		var focus:Vector3=Vector3.ZERO
@@ -423,7 +490,7 @@ func role_location(side:int,role:int,f:Dictionary,minute:int)->Vector3:
 		elif kind=="nexus": focus=Vector3(16,0,-16) if int(f.side)==0 else Vector3(-16,0,16)
 		elif int(f.lane)<3: focus=path_point(int(f.lane),0.5)
 		if kind!="gank" or role==1 or lane==int(f.lane):
-			p=focus+Vector3(-sign*1.1+float(role-2)*0.5,0,sign*1.3+float(role%2)*0.7)
+			p=focus+Vector3(-sign*1.5+float(role-2)*1.6,0,sign*1.8+sign*float(role%2)*1.8)
 			target_focus=focus
 	elif int(f.lane)<3: target_focus=path_point(int(f.lane),0.5)
 	p.y=0.27
@@ -432,16 +499,18 @@ func role_location(side:int,role:int,f:Dictionary,minute:int)->Vector3:
 func position_camera():
 	if camera==null: return
 	if camera_mode==0:
-		camera.position=Vector3(10,41,38)
-		camera.size=48
+		camera.position=Vector3(10,27,38)
+		camera.size=49
 		camera.look_at(Vector3.ZERO,Vector3.UP)
+		camera.translate_object_local(Vector3(0,-2.0,0))
 	elif camera_mode==1:
 		camera.position=Vector3(0,60,0.01)
-		camera.size=44
+		camera.size=69
 		camera.look_at(Vector3.ZERO,Vector3.FORWARD)
+		camera.translate_object_local(Vector3(0,-3.0,0))
 	else:
 		camera.position=target_focus+Vector3(9,18,17)
-		camera.size=24
+		camera.size=19
 		camera.look_at(target_focus,Vector3.UP)
 
 func switch_camera():

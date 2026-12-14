@@ -27,6 +27,8 @@ Unofficial fan project. Not endorsed by Riot Games or the named teams. No origin
 ## Careers 0.2
 The opening screen offers five independent autosaves. Tap Saves in the header to change clubs, make a manual save, or use Save as to continue from a separate copy in an empty slot. Deleting a slot requires confirmation and removes its automatic backup. A saved match keeps its original outcome when resumed.
 
+Use Export to save a portable JSON file before changing builds. Import on an empty slot restores a file, including its pending match and history. Keep a separate copy of the file outside the app.
+
 Slot 1 reads the original rift_manager.json file if it is in the same user data directory. Build 3 used a temporary Android signing key, so Careers has a separate package ID and can coexist with that build. The two apps cannot read each other's private saves. Keep the original app installed to keep its progress. The CI package is a debug build with a temporary key.
 
 ## Draft and presentation

@@ -219,6 +219,31 @@ func delete_confirmed(slot:int):
 	else:
 		open_saves("Could not delete slot %d." % slot,true)
 
+func pick_backup(slot:int=0):
+	var export_mode:bool=slot==0
+	var dialog=FileDialog.new()
+	dialog.access=FileDialog.ACCESS_FILESYSTEM
+	dialog.use_native_dialog=true
+	dialog.file_mode=FileDialog.FILE_MODE_SAVE_FILE if export_mode else FileDialog.FILE_MODE_OPEN_FILE
+	dialog.title="Export career" if export_mode else "Import into slot %d" % slot
+	dialog.add_filter("*.json","Rift Manager career")
+	add_child(dialog)
+	dialog.current_dir=OS.get_system_dir(OS.SYSTEM_DIR_DOWNLOADS)
+	if export_mode:
+		dialog.current_file="Rift-%s-%d-W%02d-%d.json" % [League.team().tag,int(League.data.year),int(League.data.week)+1,int(Time.get_unix_time_from_system())]
+	dialog.canceled.connect(dialog.queue_free)
+	dialog.file_selected.connect(func(path:String):
+		if export_mode:
+			if League.export_career(path):
+				open_saves("Exported "+path.get_file()+".")
+			else:
+				open_saves("Could not export. Try a different folder.",true)
+		elif League.import_career(path,slot):
+			enter_club("Imported career into slot %d." % slot)
+		else:
+			open_saves("Import failed. Choose a readable Rift Manager save.",true))
+	dialog.popup_centered_ratio(.8)
+
 func save_slots():
 	const CENTER=HORIZONTAL_ALIGNMENT_CENTER
 	# Title and lighting sit below the focal point of the landscape.
@@ -234,10 +259,11 @@ func save_slots():
 	S.panel_at(self,591,23,130,3,GOLD,Color.TRANSPARENT,0)
 	S.text_at(self,"Save slots",587,40,320,58,33,GOLD,S.title())
 	if League.active_slot:
-		S.touch(self,"Save now",save_now,859,44,148,48,"save")
-		S.touch(self,"Back to club",show_page.bind("Overview"),1018,44,206,48,"arrow-left")
+		S.touch(self,"Export",pick_backup,796,44,110,48)
+		S.touch(self,"Save now",save_now,915,44,142,48,"save")
+		S.touch(self,"Back to club",show_page.bind("Overview"),1066,44,162,48,"arrow-left")
 	else:
-		S.text_at(self,"CAREER   /   05",1036,45,187,45,19,MUTED,S.NUMBER,HORIZONTAL_ALIGNMENT_RIGHT)
+		S.text_at(self,"5 CAREERS",1036,45,187,45,19,MUTED,S.NUMBER,HORIZONTAL_ALIGNMENT_RIGHT)
 	var note="Choose a career or start a new one. Progress saves automatically."
 	var tone=MUTED
 	if League.active_slot: note="Slot %d autosaves. Save as creates a copy and switches to it." % League.active_slot
@@ -274,7 +300,10 @@ func save_slots():
 			continue
 		if info.is_empty():
 			S.text_at(card,"Empty slot",87,23,210,50,22,Color("#a3bac7"),S.BODY)
-			if League.active_slot: S.touch(card,"Save as",copy_to_slot.bind(slot),306,22,141,54,"copy")
+			var restore=S.touch(card,"Import",pick_backup.bind(slot),198 if League.active_slot else 326,22,107,54)
+			restore.add_theme_color_override("font_color",MUTED)
+			restore.add_theme_stylebox_override("normal",StyleBoxEmpty.new())
+			if League.active_slot: S.touch(card,"Save as",copy_to_slot.bind(slot),310,22,137,54,"copy")
 			var add=S.touch(card,"New career",start_slot.bind(slot),459,22,174,54,"plus",slot==1 and not League.active_slot)
 			if slot!=1 or League.active_slot:
 				add.add_theme_color_override("font_color",BLUE)
@@ -524,7 +553,7 @@ func player_row(id:int,mode:String):
 	S.panel_at(line,496,14,1,50,S.LINE,Color.TRANSPARENT,0)
 	if mode=="Training":
 		S.text_at(line,p.trainer,521,8,232,31,18,TEXT)
-		S.text_at(line,"Age %d    /    %s" % [int(p.age),p.name],521,38,234,28,17,MUTED,S.BODY)
+		S.text_at(line,"Age %d" % int(p.age),521,38,234,28,17,MUTED,S.BODY)
 		var skills:Array=League.COMMON+League.SPECIAL[role]
 		var select=select_box(line,skills,skills.find(p.training),func(i):
 			p.training=skills[i]
@@ -536,7 +565,9 @@ func player_row(id:int,mode:String):
 		S.text_at(line,"%d" % int(p.ratings[p.training]),1092,9,92,55,31,color,S.NUMBER,HORIZONTAL_ALIGNMENT_CENTER)
 		return
 	S.text_at(line,"$%s / yr" % format_number(int(p.salary)),519,8,238,30,19,TEXT)
-	S.text_at(line,"Age %d    /    %d yrs left" % [int(p.age),int(p.years)],519,39,227,26,17,MUTED,S.BODY)
+	var years="%d yr%s left" % [int(p.years),"" if int(p.years)==1 else "s"]
+	var terms="2-year deal" if mode=="Market" else years
+	S.text_at(line,"Age %d    /    %s" % [int(p.age),terms],519,39,227,26,17,MUTED,S.BODY)
 	if mode=="Market":
 		S.text_at(line,p.trainer,754,14,194,50,18,color)
 		S.touch(line,"Sign   $%s" % format_number(int(p.salary)*2/10),action.bind("sign",id),957,13,228,52,"plus").disabled=lock
@@ -593,7 +624,8 @@ func profile(id:int):
 	S.text_at(sheet,"%d OVR     /     %d POT" % [League.overall(p),int(p.potential)],20,489,242,43,26,GOLD,S.NUMBER)
 	S.text_at(sheet,p.trainer,20,543,242,37,19,TEXT)
 	S.text_at(sheet,"Player profile",306,13,485,53,28,GOLD,S.title())
-	S.text_at(sheet,"$%s per year    /    %d years left" % [format_number(int(p.salary)),int(p.years)],307,66,756,33,19,MUTED,S.BODY)
+	var terms="2-year deal" if int(p.team)<0 else "%d year%s left" % [int(p.years),"" if int(p.years)==1 else "s"]
+	S.text_at(sheet,"$%s per year    /    %s" % [format_number(int(p.salary)),terms],307,66,756,33,19,MUTED,S.BODY)
 	var stat:Dictionary=p.stats
 	S.panel_at(sheet,307,115,801,61,S.CARD)
 	for i in range(2):

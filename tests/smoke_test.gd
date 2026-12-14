@@ -190,6 +190,17 @@ func slot_checks(state,manager):
 	tap(manager,"Delete permanently")
 	check(state.active_slot==0 and state.data.is_empty() and state.pending_match.is_empty(),"Deleting current slot returns to picker")
 	check(state.load_game(2) and not state.pending_match.is_empty(),"Other careers remain playable after deletion")
+	var backup="user://career-export-test.json"
+	check(not state.export_career(state.Careers.path_for(1)),"Private slot overwrite rejected")
+	check(state.export_career(backup),"Export a portable career")
+	check(not state.import_career(backup,1),"Import never overwrites an occupied slot")
+	check(state.import_career(backup,5) and state.active_slot==5 and int(state.data.club)==2 and not state.pending_match.is_empty(),"Import into an empty slot")
+	var broken=FileAccess.open(backup,FileAccess.WRITE)
+	broken.store_string("[]")
+	broken.close()
+	check(not state.import_career(backup,3) and state.active_slot==5 and state.Careers.available(3),"Reject bad imports safely")
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(backup))
+	print("Portable career export and import passed.")
 	print("Checked five save slots, pending matches, backup recovery, deletion, and failed writes.")
 
 func draft_checks(state,manager):

@@ -92,6 +92,20 @@ func save_as(slot:int) -> bool:
 	_activate(slot)
 	return true
 
+func import_career(path:String,slot:int) -> bool:
+	if not Careers.available(slot) or (save_failed and not save_game()):
+		return false
+	var incoming := Careers.read_career(path)
+	if incoming.is_empty() or not Careers.write_slot(slot,incoming):
+		return false
+	return load_game(slot)
+
+func export_career(path:String) -> bool:
+	if data.is_empty():
+		return false
+	data["rng"]=str(rng.state)
+	return Careers.export_career(path,data)
+
 func delete_slot(slot:int) -> bool:
 	slot_previews.erase(slot)
 	if not Careers.erase(slot):

@@ -114,6 +114,9 @@ static func pos(parent:Node,node:Control,x:float,y:float,w:float,h:float)->Contr
 static func text_at(parent:Node,value:String,x:float,y:float,w:float,h:float,pt:int,shade:Color=TEXT,face:Font=BOLD,align:int=HORIZONTAL_ALIGNMENT_LEFT)->Label:
 	var l=Label.new()
 	l.text=value
+	var min_pt:int=maxi(16,pt-6)
+	while pt>min_pt and face.get_string_size(value,HORIZONTAL_ALIGNMENT_LEFT,-1,pt).x > w-2:
+		pt-=1
 	l.add_theme_font_override("font",face)
 	l.add_theme_font_size_override("font_size",pt)
 	l.add_theme_color_override("font_color",shade)
@@ -157,7 +160,7 @@ static func role_art(parent:Node,role:int,x:float,y:float,w:float,h:float)->Text
 	var sh:float=FACES.get_height()
 	var width:float=minf(sw-5,sh*w/h)
 	var height:float=minf(sh,width*h/w)
-	crop.region=Rect2(roundf(sw*(role+0.5)-width/2),maxf(0,(sh-height)*0.32),width,height)
+	crop.region=Rect2(roundf(sw*(role+0.5)-width/2),maxf(0,(sh-height)*(.245 if w>h*1.5 else .32)),width,height)
 	crop.filter_clip=true
 	return picture(parent,crop,x,y,w,h)
 
