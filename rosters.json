@@ -1,0 +1,782 @@
+[
+  {
+    "tag": "GEN",
+    "name": "Gen.G",
+    "region": "LCK",
+    "base": 94,
+    "roster": [
+      "Kiin",
+      "Canyon",
+      "Chovy",
+      "Ruler",
+      "Duro"
+    ]
+  },
+  {
+    "tag": "HLE",
+    "name": "Hanwha Life Esports",
+    "region": "LCK",
+    "base": 92,
+    "roster": [
+      "Zeus",
+      "Kanavi",
+      "Zeka",
+      "Gumayusi",
+      "Delight"
+    ]
+  },
+  {
+    "tag": "T1",
+    "name": "T1",
+    "region": "LCK",
+    "base": 93,
+    "roster": [
+      "Doran",
+      "Oner",
+      "Faker",
+      "Peyz",
+      "Keria"
+    ]
+  },
+  {
+    "tag": "DK",
+    "name": "Dplus KIA",
+    "region": "LCK",
+    "base": 86,
+    "roster": [
+      "Siwoo",
+      "Lucid",
+      "ShowMaker",
+      "Smash",
+      "Career"
+    ]
+  },
+  {
+    "tag": "KT",
+    "name": "KT Rolster",
+    "region": "LCK",
+    "base": 85,
+    "roster": [
+      "PerfecT",
+      "Cuzz",
+      "Bdd",
+      "Jiwoo",
+      "Effort"
+    ]
+  },
+  {
+    "tag": "BFX",
+    "name": "BNK FEARX",
+    "region": "LCK",
+    "base": 79,
+    "roster": [
+      "Clear",
+      "Raptor",
+      "VicLa",
+      "Taeyoon",
+      "Kellin"
+    ]
+  },
+  {
+    "tag": "DNS",
+    "name": "DN SOOPers",
+    "region": "LCK",
+    "base": 76,
+    "roster": [
+      "DuDu",
+      "Sharvel",
+      "Clozer",
+      "Deokdam",
+      "Peter"
+    ]
+  },
+  {
+    "tag": "BRO",
+    "name": "HANJIN BRION",
+    "region": "LCK",
+    "base": 75,
+    "roster": [
+      "Casting",
+      "Gideon",
+      "Roamer",
+      "Teddy",
+      "Namgung"
+    ]
+  },
+  {
+    "tag": "DRX",
+    "name": "Kiwoom DRX",
+    "region": "LCK",
+    "base": 76,
+    "roster": [
+      "Rich",
+      "Willer",
+      "Ucal",
+      "Aiming",
+      "Andil"
+    ]
+  },
+  {
+    "tag": "NS",
+    "name": "Nongshim RedForce",
+    "region": "LCK",
+    "base": 79,
+    "roster": [
+      "Kingen",
+      "Sponge",
+      "Scout",
+      "Diable",
+      "Lehends"
+    ]
+  },
+  {
+    "tag": "AL",
+    "name": "Anyone's Legend",
+    "region": "LPL",
+    "base": 90,
+    "roster": [
+      "Breathe",
+      "Tarzan",
+      "Shanks",
+      "Hope",
+      "Kael"
+    ]
+  },
+  {
+    "tag": "BLG",
+    "name": "Bilibili Gaming",
+    "region": "LPL",
+    "base": 94,
+    "roster": [
+      "Bin",
+      "Xun",
+      "Knight",
+      "Viper",
+      "ON"
+    ]
+  },
+  {
+    "tag": "EDG",
+    "name": "EDward Gaming",
+    "region": "LPL",
+    "base": 78,
+    "roster": [
+      "Zdz",
+      "Xiaohao",
+      "BuLLDoG",
+      "Leave",
+      "Parukia"
+    ]
+  },
+  {
+    "tag": "IG",
+    "name": "Invictus Gaming",
+    "region": "LPL",
+    "base": 86,
+    "roster": [
+      "TheShy",
+      "Wei",
+      "Rookie",
+      "JiaQi",
+      "Meiko"
+    ]
+  },
+  {
+    "tag": "JDG",
+    "name": "JD Gaming",
+    "region": "LPL",
+    "base": 85,
+    "roster": [
+      "Xiaoxu",
+      "JunJia",
+      "HongQ",
+      "GALA",
+      "Vampire"
+    ]
+  },
+  {
+    "tag": "LGD",
+    "name": "LGD Gaming",
+    "region": "LPL",
+    "base": 76,
+    "roster": [
+      "Burdol",
+      "Heng",
+      "Tangyuan",
+      "Shaoye",
+      "Crisp"
+    ]
+  },
+  {
+    "tag": "LNG",
+    "name": "LNG Esports",
+    "region": "LPL",
+    "base": 78,
+    "roster": [
+      "Sheer",
+      "Weiwei",
+      "Nia",
+      "1xn",
+      "MISSING"
+    ]
+  },
+  {
+    "tag": "NIP",
+    "name": "Ninjas in Pyjamas",
+    "region": "LPL",
+    "base": 80,
+    "roster": [
+      "HOYA",
+      "Guwon",
+      "Care",
+      "Photic",
+      "fengyue"
+    ]
+  },
+  {
+    "tag": "WE",
+    "name": "Team WE",
+    "region": "LPL",
+    "base": 76,
+    "roster": [
+      "Cube",
+      "Monki",
+      "Karis",
+      "About",
+      "Erha"
+    ]
+  },
+  {
+    "tag": "TT",
+    "name": "ThunderTalk Gaming",
+    "region": "LPL",
+    "base": 74,
+    "roster": [
+      "Keshi",
+      "Junhao",
+      "Heru",
+      "Ahn",
+      "Feather"
+    ]
+  },
+  {
+    "tag": "TES",
+    "name": "Top Esports",
+    "region": "LPL",
+    "base": 88,
+    "roster": [
+      "369",
+      "Tian",
+      "Creme",
+      "JackeyLove",
+      "Zhuo"
+    ]
+  },
+  {
+    "tag": "WBG",
+    "name": "Weibo Gaming",
+    "region": "LPL",
+    "base": 83,
+    "roster": [
+      "Zika",
+      "Jiejie",
+      "Xiaohu",
+      "Elk",
+      "Jwei"
+    ]
+  },
+  {
+    "tag": "OMG",
+    "name": "Oh My God",
+    "region": "LPL",
+    "base": 72,
+    "roster": [
+      "Hery",
+      "Juhan",
+      "haichao",
+      "Starry",
+      "Moham"
+    ]
+  },
+  {
+    "tag": "UP",
+    "name": "Ultra Prime",
+    "region": "LPL",
+    "base": 72,
+    "roster": [
+      "Liangchen",
+      "Grizzly",
+      "Saber",
+      "Vacant ADC",
+      "Xiaoxia"
+    ]
+  },
+  {
+    "tag": "FNC",
+    "name": "Fnatic",
+    "region": "LEC",
+    "base": 80,
+    "roster": [
+      "Soboro",
+      "Razork",
+      "Vladi",
+      "Upset",
+      "Lospa"
+    ]
+  },
+  {
+    "tag": "G2",
+    "name": "G2 Esports",
+    "region": "LEC",
+    "base": 88,
+    "roster": [
+      "BrokenBlade",
+      "SkewMond",
+      "Caps",
+      "Hans Sama",
+      "Labrov"
+    ]
+  },
+  {
+    "tag": "GX",
+    "name": "GIANTX",
+    "region": "LEC",
+    "base": 79,
+    "roster": [
+      "Oscarinin",
+      "ISMA",
+      "Jackies",
+      "Flakked",
+      "Jun"
+    ]
+  },
+  {
+    "tag": "KC",
+    "name": "Karmine Corp",
+    "region": "LEC",
+    "base": 86,
+    "roster": [
+      "Canna",
+      "Yike",
+      "Kyeahoo",
+      "Caliste",
+      "Busio"
+    ]
+  },
+  {
+    "tag": "MKOI",
+    "name": "Movistar KOI",
+    "region": "LEC",
+    "base": 84,
+    "roster": [
+      "Myrwn",
+      "Elyoya",
+      "Jojopyun",
+      "Supa",
+      "Alvaro"
+    ]
+  },
+  {
+    "tag": "NAVI",
+    "name": "Natus Vincere",
+    "region": "LEC",
+    "base": 79,
+    "roster": [
+      "Maynter",
+      "Rhilech",
+      "Poby",
+      "SamD",
+      "Parus"
+    ]
+  },
+  {
+    "tag": "SHFT",
+    "name": "Shifters",
+    "region": "LEC",
+    "base": 74,
+    "roster": [
+      "Rooster",
+      "Sheo",
+      "nuc",
+      "Paduck",
+      "Stend"
+    ]
+  },
+  {
+    "tag": "SK",
+    "name": "SK Gaming",
+    "region": "LEC",
+    "base": 75,
+    "roster": [
+      "Wunder",
+      "Skeanz",
+      "SlowQ",
+      "Jopa",
+      "Mikyx"
+    ]
+  },
+  {
+    "tag": "TH",
+    "name": "Team Heretics",
+    "region": "LEC",
+    "base": 74,
+    "roster": [
+      "Tracyn",
+      "Daglas",
+      "Serin",
+      "Hype",
+      "Way"
+    ]
+  },
+  {
+    "tag": "VIT",
+    "name": "Team Vitality",
+    "region": "LEC",
+    "base": 82,
+    "roster": [
+      "Naak Nako",
+      "Lyncas",
+      "FIESTA",
+      "Carzzy",
+      "Fleshy"
+    ]
+  },
+  {
+    "tag": "LR",
+    "name": "Los Ratones",
+    "region": "LEC",
+    "base": 78,
+    "roster": [
+      "Baus",
+      "Velja",
+      "Nemesis",
+      "Crownie",
+      "Rekkles"
+    ]
+  },
+  {
+    "tag": "KCB",
+    "name": "Karmine Corp Blue",
+    "region": "LEC",
+    "base": 73,
+    "roster": [
+      "Tao",
+      "Yukino",
+      "Kamiloo",
+      "Hazel",
+      "Prime"
+    ]
+  },
+  {
+    "tag": "C9",
+    "name": "Cloud9",
+    "region": "LCS",
+    "base": 83,
+    "roster": [
+      "Thanatos",
+      "Blaber",
+      "Loki",
+      "Tactical",
+      "Vulcan"
+    ]
+  },
+  {
+    "tag": "FLY",
+    "name": "FlyQuest",
+    "region": "LCS",
+    "base": 80,
+    "roster": [
+      "Gakgos",
+      "Gryffinn",
+      "Quad",
+      "Massu",
+      "Cryogen"
+    ]
+  },
+  {
+    "tag": "LYON",
+    "name": "LYON",
+    "region": "LCS",
+    "base": 84,
+    "roster": [
+      "Dhokla",
+      "Inspired",
+      "Saint",
+      "Berserker",
+      "Isles"
+    ]
+  },
+  {
+    "tag": "SEN",
+    "name": "Sentinels",
+    "region": "LCS",
+    "base": 77,
+    "roster": [
+      "Impact",
+      "HamBak",
+      "DARKWINGS",
+      "Rahel",
+      "Huhi"
+    ]
+  },
+  {
+    "tag": "SR",
+    "name": "Shopify Rebellion",
+    "region": "LCS",
+    "base": 76,
+    "roster": [
+      "Fudge",
+      "Contractz",
+      "Zinie",
+      "Bvoy",
+      "Zeyzal"
+    ]
+  },
+  {
+    "tag": "TL",
+    "name": "Team Liquid",
+    "region": "LCS",
+    "base": 85,
+    "roster": [
+      "Morgan",
+      "Josedeodo",
+      "Quid",
+      "Yeon",
+      "CoreJJ"
+    ]
+  },
+  {
+    "tag": "DIG",
+    "name": "Dignitas",
+    "region": "LCS",
+    "base": 72,
+    "roster": [
+      "Denathor",
+      "eXyu",
+      "Palafox",
+      "FBI",
+      "IgNar"
+    ]
+  },
+  {
+    "tag": "DSG",
+    "name": "Disguised",
+    "region": "LCS",
+    "base": 73,
+    "roster": [
+      "Srtty",
+      "KryRa",
+      "Callme",
+      "Sajed",
+      "Lyonz"
+    ]
+  },
+  {
+    "tag": "CFO",
+    "name": "CTBC Flying Oyster",
+    "region": "LCP",
+    "base": 83,
+    "roster": [
+      "Rest",
+      "Shad0w",
+      "POUT",
+      "Doggo",
+      "Kino"
+    ]
+  },
+  {
+    "tag": "DCG",
+    "name": "Deep Cross Gaming",
+    "region": "LCP",
+    "base": 78,
+    "roster": [
+      "Flauren",
+      "POP9",
+      "HongSuo",
+      "Feng",
+      "ShiauC"
+    ]
+  },
+  {
+    "tag": "DFM",
+    "name": "DetonatioN FocusMe",
+    "region": "LCP",
+    "base": 71,
+    "roster": [
+      "Momo",
+      "Citrus",
+      "Fisher",
+      "Kakkun",
+      "Woody"
+    ]
+  },
+  {
+    "tag": "GAM",
+    "name": "GAM Esports",
+    "region": "LCP",
+    "base": 81,
+    "roster": [
+      "Kiaya",
+      "Draktharr",
+      "Gloryy",
+      "Artemis",
+      "Taki"
+    ]
+  },
+  {
+    "tag": "GZ",
+    "name": "Ground Zero Gaming",
+    "region": "LCP",
+    "base": 75,
+    "roster": [
+      "1Jiang",
+      "Husha",
+      "Uniboy",
+      "Betty",
+      "Kaiwing"
+    ]
+  },
+  {
+    "tag": "MVK",
+    "name": "MVK Esports",
+    "region": "LCP",
+    "base": 79,
+    "roster": [
+      "Kratos",
+      "Gury",
+      "Chika",
+      "Harky",
+      "SiuLoong"
+    ]
+  },
+  {
+    "tag": "SHG",
+    "name": "Fukuoka SoftBank HAWKS",
+    "region": "LCP",
+    "base": 76,
+    "roster": [
+      "Evi",
+      "Van1",
+      "Aria",
+      "Marble",
+      "Vsta"
+    ]
+  },
+  {
+    "tag": "TSW",
+    "name": "Team Secret Whales",
+    "region": "LCP",
+    "base": 84,
+    "roster": [
+      "Pun",
+      "Hizto",
+      "Dire",
+      "Eddie",
+      "Bie"
+    ]
+  },
+  {
+    "tag": "FX",
+    "name": "Fluxo W7M",
+    "region": "CBLOL",
+    "base": 74,
+    "roster": [
+      "Zothve",
+      "Peach",
+      "Cody",
+      "Bao",
+      "Momochi"
+    ]
+  },
+  {
+    "tag": "FUR",
+    "name": "FURIA",
+    "region": "CBLOL",
+    "base": 80,
+    "roster": [
+      "Guigo",
+      "Tatu",
+      "Tutsz",
+      "Ayu",
+      "JoJo"
+    ]
+  },
+  {
+    "tag": "LEV",
+    "name": "Leviatán",
+    "region": "CBLOL",
+    "base": 73,
+    "roster": [
+      "Devost",
+      "Booki",
+      "Enga",
+      "Strensh",
+      "Shiku"
+    ]
+  },
+  {
+    "tag": "LOS",
+    "name": "LØS",
+    "region": "CBLOL",
+    "base": 81,
+    "roster": [
+      "Zest",
+      "Curse",
+      "Feisty",
+      "Duduhh",
+      "Ackerman"
+    ]
+  },
+  {
+    "tag": "LOUD",
+    "name": "LOUD",
+    "region": "CBLOL",
+    "base": 79,
+    "roster": [
+      "xyno",
+      "Sinatra",
+      "Kaze",
+      "Rabelo",
+      "uZent"
+    ]
+  },
+  {
+    "tag": "PNG",
+    "name": "paiN Gaming",
+    "region": "CBLOL",
+    "base": 75,
+    "roster": [
+      "Boal",
+      "CarioK",
+      "Namiru",
+      "Hena",
+      "Ceos"
+    ]
+  },
+  {
+    "tag": "RED",
+    "name": "RED Canids",
+    "region": "CBLOL",
+    "base": 77,
+    "roster": [
+      "zynts",
+      "stepz",
+      "Fuuu",
+      "Morttheus",
+      "frosty"
+    ]
+  },
+  {
+    "tag": "VKS",
+    "name": "Vivo Keyd Stars",
+    "region": "CBLOL",
+    "base": 76,
+    "roster": [
+      "zekas",
+      "Disamis",
+      "Mireu",
+      "Jeskla",
+      "scamber"
+    ]
+  }
+]
