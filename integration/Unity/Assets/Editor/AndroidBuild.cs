@@ -21,6 +21,27 @@ namespace LeagueManager
         }
     }
 
+    // Both Build Automation and the command-line export must produce one complete APK.
+    public sealed class CheckLeaguePackage : IPostprocessBuildWithReport
+    {
+        public int callbackOrder => 910;
+        public void OnPostprocessBuild(BuildReport report)
+        {
+            if (report.summary.platform != BuildTarget.Android) return;
+            string path = report.summary.outputPath;
+            if (EditorUserBuildSettings.exportAsGoogleAndroidProject) return;
+            try
+            {
+                string hash = HostInstaller.VerifyPackage(path);
+                Debug.Log($"League Manager APK verified both ARM64 engines and career data, {new FileInfo(path).Length} bytes, SHA-256 {hash}");
+            }
+            catch (Exception e)
+            {
+                throw new BuildFailedException("Incomplete League Manager APK. " + e.Message);
+            }
+        }
+    }
+
     public static class AndroidBuild
     {
         const string ScenePath = "Assets/LeagueManager/Match.unity";

@@ -2,6 +2,7 @@ using System;
 using System.IO;
 using System.IO.Compression;
 using System.Linq;
+using System.Security.Cryptography;
 using System.Xml.Linq;
 
 namespace LeagueManager
@@ -12,6 +13,31 @@ namespace LeagueManager
         static readonly XNamespace A = "http://schemas.android.com/apk/res/android";
         const string UnityActivity = "com.unity3d.player.UnityPlayerActivity";
         const string ClubActivity = "com.mkolonias.league.LeagueActivity";
+
+        public static string VerifyPackage(string path)
+        {
+            if (!string.Equals(Path.GetExtension(path), ".apk", StringComparison.OrdinalIgnoreCase))
+                throw new InvalidDataException("Expected an APK. Disable Android App Bundle and project export.");
+            using (var apk = ZipFile.OpenRead(path))
+            {
+                foreach (string entry in new[] {
+                    "AndroidManifest.xml", "classes.dex",
+                    "lib/arm64-v8a/libunity.so", "lib/arm64-v8a/libil2cpp.so", "lib/arm64-v8a/libgodot_android.so",
+                    "assets/project.binary", "assets/.godot/uid_cache.bin", "assets/manager.gdc",
+                    "assets/rosters.json", "assets/broadcast/session.gdc", "assets/broadcast/match_packet.gdc"
+                })
+                {
+                    var item = apk.GetEntry(entry);
+                    if (item == null || item.Length <= (entry.EndsWith(".so") ? 10000 : 0))
+                        throw new InvalidDataException("Missing or incomplete Android package entry " + entry);
+                }
+                if (!apk.Entries.Any(e => e.FullName.StartsWith("assets/bin/Data/", StringComparison.Ordinal) && e.Length > 0))
+                    throw new InvalidDataException("Unity player data is absent.");
+            }
+            using (var input = File.OpenRead(path))
+            using (var sha = SHA256.Create())
+                return BitConverter.ToString(sha.ComputeHash(input)).Replace("-", "").ToLowerInvariant();
+        }
 
         public static void Install(string unityLibrary, string project)
         {

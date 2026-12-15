@@ -83,7 +83,9 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: Management-assets
-          path: integration/Unity/Host/game.zip
+          path: |
+            integration/Unity/Host/game.zip
+            integration/Unity/Assets/LeagueIcon.png
           retention-days: 1
           if-no-files-found: error
   android:
@@ -99,7 +101,11 @@ jobs:
       - uses: actions/download-artifact@v4
         with:
           name: Management-assets
-          path: integration/Unity/Host
+          path: integration/Unity
+      - name: Check both inputs from the management export
+        run: |
+          test -s integration/Unity/Host/game.zip
+          test -s integration/Unity/Assets/LeagueIcon.png
       - name: Build ARM64 Android player and management host
         uses: game-ci/unity-builder@4423ee75828dff56037d1d1cfdac6b68e3a6ba00
         env:
