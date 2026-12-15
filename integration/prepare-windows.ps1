@@ -26,8 +26,15 @@ try {
     foreach ($part in 'atlas','combat','ui','broadcast','*.gd','*.tscn','project.godot','export_presets.cfg','rosters.json') {
         Copy-Item -Path (Join-Path $root $part) -Destination $game -Recurse -Force
     }
+    # In a redirected, non-interactive Windows worker, parallel font imports can
+    # terminate the editor at the first face. Change only the disposable project.
+    # The editor ignores override.cfg, so restore the original project before export.
+    $settings = Join-Path $game 'project.godot'
+    $sourceSettings = [System.IO.File]::ReadAllBytes($settings)
+    [System.IO.File]::AppendAllText($settings, "`n[editor]`nimport/use_multiple_threads=false`n")
     & $engine --headless --path $game --editor --import
-    if ($LASTEXITCODE -ne 0) { throw 'Management import failed.' }
+    if ($LASTEXITCODE -ne 0) { throw "Management import failed with exit code $LASTEXITCODE." }
+    [System.IO.File]::WriteAllBytes($settings, $sourceSettings)
     & $engine --headless --path $game --export-pack Android $pack
     if ($LASTEXITCODE -ne 0) { throw 'Management export failed.' }
     $zip = [System.IO.Compression.ZipFile]::OpenRead($pack)
