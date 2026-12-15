@@ -1,17 +1,28 @@
 #!/usr/bin/env bash
 set -euo pipefail
 app=com.mkolonias.league.hosttest
+log="$RUNNER_TEMP/host.log"
 adb install "$RUNNER_TEMP/host/launcher/build/outputs/apk/debug/launcher-debug.apk"
+app_uid="$(adb shell cmd package list packages -U "$app" | tr -d '\r' | awk -v p="package:$app" '$1==p {sub(/^uid:/,"",$2); print $2}')"
+[[ "$app_uid" =~ ^[0-9]+$ ]] || { echo "Test package UID missing" >&2; exit 1; }
+adb shell input keyevent KEYCODE_WAKEUP
+adb shell wm dismiss-keyguard
 adb logcat -c
-adb shell am start -n "$app/com.mkolonias.league.LeagueActivity"
-for tick in {1..75}; do
-  sleep 1
-  adb logcat -d > "$RUNNER_TEMP/host.log"
-  if grep -q 'LEAGUE_HOST_VERIFIED' "$RUNNER_TEMP/host.log"; then
-    grep -E 'LEAGUE_CHECK_STEP|LEAGUE_HOST_VERIFIED' "$RUNNER_TEMP/host.log"
+# Capture both Android processes continuously. Repeated snapshots of the system
+# buffer can lose startup failures and the result if a busy emulator wraps it.
+adb logcat -v threadtime --uid="$app_uid" > "$log" &
+reader=$!
+trap 'kill "$reader" 2>/dev/null || true' EXIT
+adb shell am start -W -n "$app/com.mkolonias.league.LeagueActivity"
+for tick in {1..150}; do
+  if grep -qE 'LEAGUE_CHECK_FAILED|FATAL EXCEPTION|Fatal signal' "$log"; then break; fi
+  if grep -q 'LEAGUE_HOST_VERIFIED' "$log"; then
+    grep -E 'LEAGUE_CHECK_STEP|LEAGUE_HOST_VERIFIED' "$log"
     exit 0
   fi
-  if grep -qE 'LEAGUE_CHECK_FAILED|FATAL EXCEPTION|Fatal signal' "$RUNNER_TEMP/host.log"; then break; fi
+  kill -0 "$reader" 2>/dev/null || { echo 'Test log stream ended early.' >&2; break; }
+  sleep 1
 done
-grep -Ei 'Godot|LEAGUE_|AndroidRuntime|EXCEPTION|caused by|libgodot|FATAL|UnsatisfiedLink|failed to' "$RUNNER_TEMP/host.log" | tail -100
+tail -120 "$log"
+adb shell dumpsys activity activities | grep -Ei 'mResumedActivity|topResumedActivity|com.mkolonias.league' | tail -15 || true
 exit 1

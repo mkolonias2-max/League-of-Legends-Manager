@@ -73,7 +73,7 @@ jobs:
       - name: Compile the Android host with the real Godot library
         run: |
           bash integration/tests/probe.sh
-          gradle --no-daemon -p "$RUNNER_TEMP/host" :launcher:assembleDebug
+          gradle --stacktrace --no-daemon -p "$RUNNER_TEMP/host" :launcher:assembleDebug
           unzip -Z1 "$RUNNER_TEMP/host/launcher/build/outputs/apk/debug/launcher-debug.apk" > /tmp/entries
           for name in assets/project.binary assets/.godot/uid_cache.bin assets/broadcast/session.gdc lib/arm64-v8a/libgodot_android.so; do
             grep -Fx "$name" /tmp/entries
