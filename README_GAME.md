@@ -73,3 +73,7 @@ Each player's weekly training target defaults to Auto, including in older career
 Staff lists three applicants per job. Review the fee, weekly pay and effect before confirming. The head coach, analyst and mascot apply match bonuses to a copy of the lineup. The development coach improves training odds. The analyst reveals rival plans, and the scout lets you choose a position to find extra prospects in Academy. Scouting never signs a player. PR adds sponsorship, the assistant GM reduces signing and renewal fees, and the vendor crew earns match-day income. The mascot and wins increase sales. Staff remain employed across seasons until replaced or dismissed.
 
 Watch draft runs ten bans and ten picks, three seconds each at 1×. Take control waits for your choices while opponents continue automatically. Select a role, page through eligible champions, then confirm. Undo my turn rewinds your last action and any later picks or bans. Return to auto resumes automatic choices. Skip to match keeps committed choices, fills the rest and opens the 3D broadcast. Instant result uses the same draft logic. Back to club saves draft progress. Reset unlocks squad and tactics. Once the match starts, the draft is final.
+
+## Optional Unity presentation
+
+In the combined Android build, watching a match opens the Unity viewer in the same app. Use Save & leave to keep the current match for later. To watch through the existing renderer, pause and tap Classic viewer. Detailed controls, installation and build checks are in [the Android integration notes](integration/README.md).

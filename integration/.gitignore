@@ -1,0 +1,17 @@
+Unity/Host/game.zip
+Unity/Library/
+Unity/Temp/
+Unity/Logs/
+Unity/UserSettings/
+Unity/obj/
+Unity/Build/
+Unity/Builds/
+Unity/MemoryCaptures/
+**/bin/
+**/obj/
+*.keystore
+*.jks
+*.ulf
+*.alf
+Unity/Assets/LeagueIcon.png
+Unity/Assets/LeagueIcon.png.meta

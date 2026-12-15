@@ -26,6 +26,7 @@ var picks:Array=[]
 const Staff=preload("res://staff.gd")
 const DraftView=preload("res://atlas/draft_view.gd")
 var staff_index:=0
+var broadcast=preload("res://broadcast/session.gd").new()
 
 func _ready():
 	theme=A.make_theme()
@@ -564,7 +565,36 @@ func watch():
 	else: launch_match()
 
 func launch_match():
-	if League.prepare_match(): get_tree().change_scene_to_file("res://Match.tscn")
+	if broadcast.active() or not League.prepare_match(): return
+	if League.save_failed and not League.save_game():
+		show_page("Overview")
+		return
+	if not broadcast.begin(League):
+		get_tree().change_scene_to_file("res://Match.tscn")
+		return
+	# Prevent a double launch and stop draft timers while Android changes activity.
+	for c in get_children():
+		remove_child(c)
+		c.queue_free()
+	body=null
+	page="Broadcast"
+	A.sky(self,"Overview")
+	A.words(self,"Opening match…",0,320,1280,80,32,LIGHT,S.title(2),CENTER)
+	set_process(true)
+
+func _process(delta:float):
+	if not broadcast.active():
+		set_process(false)
+		return
+	var status:String=broadcast.poll(League,delta)
+	if status=="waiting": return
+	set_process(false)
+	if status=="fallback":
+		get_tree().change_scene_to_file("res://Match.tscn")
+		return
+	if status=="cancelled":
+		last_message="Match saved. Resume match will continue with the same result."
+	show_page("Overview")
 
 func instant():
 	if not League.prepare_match(): return

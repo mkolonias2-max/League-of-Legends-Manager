@@ -1,0 +1,124 @@
+name: Unity match build
+on:
+  push:
+    branches: [main, unity-matches]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: league-unity-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  verify:
+    name: Verify the Android host and replay
+    runs-on: ubuntu-latest
+    timeout-minutes: 18
+    outputs:
+      activated: ${{ steps.activation.outputs.ready }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - name: Check for a configured Unity builder
+        id: activation
+        env:
+          READY: ${{ secrets.UNITY_EMAIL != '' && secrets.UNITY_PASSWORD != '' && (secrets.UNITY_LICENSE != '' || secrets.UNITY_SERIAL != '') }}
+        run: |
+          echo "ready=$READY" >> "$GITHUB_OUTPUT"
+          if [ "$READY" != true ]; then
+            echo "::notice::Unity activation is not configured. Host tests run without exporting a Unity APK."
+            echo 'Unity activation is not configured. A passing host check does not produce a Unity APK.' >> "$GITHUB_STEP_SUMMARY"
+          fi
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.10.2'
+          cache-disabled: true
+      - uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: 8.0.x
+      - name: Prepare the Godot runtime data
+        run: |
+          set -euo pipefail
+          curl -fsSL --retry 3 https://github.com/godotengine/godot/releases/download/4.5.1-stable/Godot_v4.5.1-stable_linux.x86_64.zip -o /tmp/godot.zip
+          unzip -q /tmp/godot.zip -d /tmp/godot
+          sudo install /tmp/godot/Godot_v4.5.1-stable_linux.x86_64 /usr/local/bin/godot
+          RUN_HANDOFF_TESTS=1 bash integration/prepare.sh 2>&1 | tee /tmp/roundtrip
+          if grep -E 'Parse Error|Failed to load script|SCRIPT ERROR' /tmp/roundtrip; then exit 1; fi
+          echo "SAMPLES=$(sed -n 's/^Sample directory //p' /tmp/roundtrip)" >> "$GITHUB_ENV"
+      - name: Install host twice in a test Gradle project and read every match in C#
+        run: |
+          cp -r integration/hostcheck/android "$RUNNER_TEMP/host"
+          dotnet run --project integration/hostcheck/HostCheck.csproj -- integration/Unity "$RUNNER_TEMP/host" "$SAMPLES"
+      - name: Compile the Android host with the real Godot library
+        run: |
+          bash integration/tests/probe.sh
+          gradle --no-daemon -p "$RUNNER_TEMP/host" :launcher:assembleDebug
+          unzip -Z1 "$RUNNER_TEMP/host/launcher/build/outputs/apk/debug/launcher-debug.apk" > /tmp/entries
+          for name in assets/project.binary assets/.godot/uid_cache.bin assets/broadcast/session.gdc lib/arm64-v8a/libgodot_android.so; do
+            grep -Fx "$name" /tmp/entries
+          done
+      - name: Compile the Android player scripts against the shared Unity API
+        if: success() || failure()
+        run: dotnet build integration/hostcheck/Runtime.csproj
+      - name: Allow hardware acceleration on the hosted runner
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Verify the native activity round trip in Android
+        uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d
+        with:
+          api-level: 34
+          arch: x86_64
+          target: google_apis
+          disable-animations: true
+          emulator-options: -no-snapshot -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          script: bash integration/tests/emulator.sh
+      - name: Keep the verified Godot export for the Unity player
+        if: steps.activation.outputs.ready == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: Management-assets
+          path: integration/Unity/Host/game.zip
+          retention-days: 1
+          if-no-files-found: error
+  android:
+    name: Export League Manager with Unity
+    needs: verify
+    if: needs.verify.outputs.activated == 'true' && github.ref == 'refs/heads/main'
+    timeout-minutes: 55
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: Management-assets
+          path: integration/Unity/Host
+      - name: Build ARM64 Android player and management host
+        uses: game-ci/unity-builder@4423ee75828dff56037d1d1cfdac6b68e3a6ba00
+        env:
+          UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
+          UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
+          UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
+          UNITY_SERIAL: ${{ secrets.UNITY_SERIAL }}
+        with:
+          projectPath: integration/Unity
+          targetPlatform: Android
+          unityVersion: 6000.0.62f1
+          buildMethod: LeagueManager.AndroidBuild.Build
+          versioning: None
+          androidExportType: androidPackage
+      - name: Verify the signed package
+        run: python3 integration/verify-apk.py integration/Unity/Build/League-Manager.apk "$ANDROID_HOME"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: League-Manager-Unity-APK
+          path: integration/Unity/Build/League-Manager.apk
+          compression-level: 0
+          if-no-files-found: error
