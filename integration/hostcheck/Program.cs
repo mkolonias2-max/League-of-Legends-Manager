@@ -57,6 +57,14 @@ class Program
     static void Main(string[] args)
     {
         string project = Path.GetFullPath(args[0]);
+        if (args.Length == 1)
+        {
+            Check(ManagementExport.Ensure(project,Console.WriteLine));
+            Check(!ManagementExport.Ensure(project,Console.WriteLine));
+            Console.WriteLine("Verified cold export and reuse from the Unity project directory.");
+            return;
+        }
+        Check(!ManagementExport.Ensure(project,Console.WriteLine));
         string root = Path.GetFullPath(args[1]);
         TestPackageCheck(root);
         string library = Path.Combine(root,"unityLibrary");

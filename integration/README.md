@@ -26,12 +26,12 @@ Choose an Android build target on Windows 11 24H2 or macOS in Unity Cloud with a
 | Project subfolder | integration/Unity |
 | Editor | 6000.0.62f1 with Android and IL2CPP |
 | Target | Android APK, ARM64 |
-| Pre-build script, relative to repository | integration/cloud.sh |
+| Optional pre-build script, relative to repository | integration/cloud.sh |
 | Pre-export method, no parameters | LeagueManager.AndroidBuild.Configure |
 | Application ID | com.mkolonias.leaguemanager.matches |
 | Signing for a first private test | Auto-generated debug keystore |
 
-The pre-build script exports the management project. The pre-export method adds the viewer scene. Unity's post-generation hook integrates the Godot library and the match plugin into the Gradle launcher and makes the Unity player private. The two activities are packaged in one app. Use a persistent keystore for subsequent in-place updates.
+The pre-build script exports the management project. If the builder skips this hook, the Unity pre-export method runs the exporter from the checkout using the Unity project path and imports the icon. It then adds the viewer scene. Unity's post-generation hook integrates the Godot library and the match plugin into the Gradle launcher and makes the Unity player private. The two activities are packaged in one app. Use a persistent keystore for subsequent in-place updates.
 
 ## GitHub Actions
 

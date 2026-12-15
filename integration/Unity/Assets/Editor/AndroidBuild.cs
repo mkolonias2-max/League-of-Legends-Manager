@@ -50,8 +50,8 @@ namespace LeagueManager
         public static void Configure()
         {
             string root = Directory.GetParent(Application.dataPath).FullName;
-            if (!File.Exists(Path.Combine(root,"Host","game.zip")))
-                throw new BuildFailedException("Missing management export. Run integration/prepare.sh before starting Unity.");
+            if (ManagementExport.Ensure(root, message => Debug.Log(message)))
+                AssetDatabase.ImportAsset("Assets/LeagueIcon.png", ImportAssetOptions.ForceSynchronousImport | ImportAssetOptions.ForceUpdate);
             Preview.Check();
             PlayerSettings.productName = "League Manager";
             var icon = AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/LeagueIcon.png");

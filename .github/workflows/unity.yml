@@ -26,6 +26,16 @@ jobs:
           if grep -E 'Parse Error|Failed to load script|SCRIPT ERROR' "$RUNNER_TEMP/league-export.log"; then exit 1; fi
           test -s Host/game.zip
           test -s Assets/LeagueIcon.png
+      - uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: 8.0.x
+      - name: Test pre-export when the cloud service skips the shell hook
+        working-directory: integration/Unity
+        shell: bash
+        run: |
+          set -euo pipefail
+          rm Host/game.zip Assets/LeagueIcon.png
+          dotnet run --project ../hostcheck/HostCheck.csproj -- .
   verify:
     name: Verify the Android host and replay
     runs-on: ubuntu-latest
