@@ -13,5 +13,5 @@ dependencyResolutionManagement {
         mavenCentral()
     }
 }
-rootProject.name = 'LeagueHostCheck'
+rootProject.name = 'SnookerHostCheck'
 include ':launcher', ':unityLibrary'

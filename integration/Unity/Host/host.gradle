@@ -1,6 +1,6 @@
 // Applied only to the Android application module. Include Godot's hidden import files.
 android {
-    sourceSets.main.assets.srcDir("leagueAssets")
+    sourceSets.main.assets.srcDir("tableAssets")
     androidResources {
         ignoreAssetsPattern '!.svn:!.git:!.gitignore:!.ds_store:!*.scc:<dir>_*:!CVS:!thumbs.db:!picasa.ini:!*~'
     }

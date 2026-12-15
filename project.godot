@@ -1,19 +1,17 @@
 config_version=5
 [application]
-config/name="League Manager"
-config/icon="res://ui/icon.svg"
-run/main_scene="res://Main.tscn"
-config/features=PackedStringArray("4.5","GL Compatibility")
+config/name="Barry Hearn Simulator"
+run/main_scene="res://Manager.tscn"
+config/features=PackedStringArray("4.4", "GL Compatibility")
 [autoload]
-League="*res://league.gd"
+Promoter="*res://promoter.gd"
+
 [display]
 window/size/viewport_width=1280
 window/size/viewport_height=720
 window/stretch/mode="canvas_items"
 window/stretch/aspect="keep"
 window/handheld/orientation=0
-[input_devices]
-pointing/emulate_mouse_from_touch=true
 [rendering]
 renderer/rendering_method="gl_compatibility"
 renderer/rendering_method.mobile="gl_compatibility"
