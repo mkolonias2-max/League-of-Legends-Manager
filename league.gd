@@ -157,7 +157,7 @@ func fresh(team_index:int, slot:int=1, custom:Dictionary={}) -> bool:
 		return false
 	var previous := data
 	var previous_rng:int = rng.state
-	data={"year":2026,"week":0,"club":team_index,"cash":4000000,"teams":[],"players":[],"market":[],"youth":[],"schedule":[],"history":[],"plan":0,"rerolled":false,"champions":[],"stage":"Regional","playoff":[],"pending":{},"opponent_plans":{},"last_training":[]}
+	data={"champion_pool":3,"year":2026,"week":0,"club":team_index,"cash":4000000,"teams":[],"players":[],"market":[],"youth":[],"schedule":[],"history":[],"plan":0,"rerolled":false,"champions":[],"stage":"Regional","playoff":[],"pending":{},"opponent_plans":{},"last_training":[]}
 	for row in seed_rows:
 		var team_row:Dictionary={"tag":row.tag,"name":row.name,"region":row.region,"roster":[],"bench":[],"wins":0,"losses":0}
 		for role in range(5):

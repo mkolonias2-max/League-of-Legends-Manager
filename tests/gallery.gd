@@ -140,8 +140,8 @@ static func effects_fixture(state):
 	var blue=state.team_lineup(2)
 	var red=state.team_lineup(1)
 	for i in range(5):
-		blue[i].champion=["Ornn","Volibear","Lux","Ashe","Nami"][i]
-		red[i].champion=["Gwen","Brand","Anivia","Kai'Sa","Leona"][i]
+		blue[i].champion=["Malphite","Volibear","Lux","Ashe","Nami"][i]
+		red[i].champion=["Riven","Brand","Anivia","Jinx","Leona"][i]
 	var battle
 	for seed_id in range(20):
 		battle=state.MatchSim.play(blue,red,3,5,seed_id,true)

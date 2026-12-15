@@ -48,7 +48,7 @@ func run():
 	await training_test()
 	await staff_test()
 	await draft_test()
-	print(checks," Aurora checks, ",failed," failures")
+	print(checks," club and draft checks, ",failed," failures")
 	quit(1 if failed>0 else 0)
 
 func training_test():

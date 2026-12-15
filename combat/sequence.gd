@@ -4,16 +4,16 @@ extends RefCounted
 # 5–9 are red, 10 is the neutral objective. Times are impact times.
 const Champions=preload("res://champions.gd")
 const GROUPS={
-	"fire":"Annie|Brand|Ornn|Shyvana|Smolder|Rumble|Milio|Ziggs|Corki|Gangplank|Kled|Aurelion Sol",
-	"ice":"Anivia|Ashe|Braum|Lissandra|Nunu & Willump|Sejuani|Trundle",
-	"beam":"Lux|Vel'Koz|Viktor|Xerath|Senna|Lucian|Jayce|Heimerdinger|Leona|Mel|Aphelios",
-	"storm":"Volibear|Kennen|Zeri|Blitzcrank|Ryze|Vi|Ezreal|Ekko|Zilean|Zoe",
-	"tide":"Nami|Nilah|Fizz|Illaoi|Tahm Kench|Pyke|Nautilus|Aurora|Gragas",
-	"bloom":"Zyra|Neeko|Ivern|Maokai|Teemo|Cassiopeia|Twitch|Singed|Lillia|Kog'Maw|Renata Glasc|Zac|Elise",
-	"void":"Malzahar|Veigar|Syndra|Morgana|Vex|Kai'Sa|Bel'Veth|Kassadin|Karthus|Kha'Zix|Cho'Gath|Rek'Sai|Nocturne|Fiddlesticks|Swain|Vladimir|Thresh|Viego|Kayn",
-	"sun":"Azir|Kayle|Aatrox|Bard|Garen|Nasus|Pantheon|Renekton|Sivir|Rell|K'Sante|Galio|Taric",
-	"wind":"Janna|Yasuo|Yone|Qiyana|Riven|Taliyah|Quinn|Wukong|Xayah|Rakan|Yunara|Lee Sin|Jhin",
-	"star":"Ahri|Soraka|Seraphine|Sona|Lulu|Karma|Yuumi|Diana|Gwen|Kindred|LeBlanc|Hwei|Orianna|Twisted Fate|Shen"
+	"fire":"Annie|Brand|Shyvana|Rumble|Ziggs|Corki|Gangplank",
+	"ice":"Anivia|Ashe|Lissandra|Nunu|Sejuani|Trundle",
+	"beam":"Lux|Viktor|Xerath|Lucian|Jayce|Heimerdinger|Leona",
+	"storm":"Volibear|Kennen|Blitzcrank|Ryze|Vi|Ezreal|Zilean",
+	"tide":"Nami|Fizz|Nautilus|Gragas",
+	"bloom":"Zyra|Maokai|Teemo|Cassiopeia|Twitch|Singed|Kog'Maw|Zac|Elise",
+	"void":"Malzahar|Veigar|Syndra|Morgana|Kassadin|Karthus|Kha'Zix|Cho'Gath|Nocturne|Fiddlesticks|Swain|Vladimir|Thresh",
+	"sun":"Kayle|Aatrox|Garen|Nasus|Pantheon|Renekton|Sivir|Galio|Taric",
+	"wind":"Janna|Riven|Quinn|Wukong|Lee Sin",
+	"star":"Ahri|Soraka|Sona|Lulu|Karma|Diana|LeBlanc|Orianna|Twisted Fate|Shen"
 }
 const SPELLS={
 	"fire":["Flare rush","Cinder storm","Wildfire"],

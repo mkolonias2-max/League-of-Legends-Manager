@@ -2,7 +2,6 @@ extends Control
 # The moving parts are ornamental. Every management action has a fixed tap target.
 const S=preload("res://ui/skin.gd")
 const A=preload("res://atlas/ink.gd")
-const Crest=preload("res://ui/crest.gd")
 const GOLD=A.GOLD
 const BLUE=A.BLUE
 const TEXT=A.TEXT
@@ -105,7 +104,7 @@ func notice():
 		warning=true
 	if message.is_empty(): return
 	# Cover the informational strip briefly, leaving the navigation usable.
-	var banner=A.mark(self,"flag",226,12,1023,49,Color("#38192a") if warning else Color("#0a3140"))
+	var banner=A.mark(self,"flag",226,12,1023,49,Color("#32181f") if warning else Color("#182020"))
 	A.words(banner,message,20,1,983,46,19,RED if warning else BLUE,S.BOLD,CENTER)
 	if not warning:
 		var reveal=banner.create_tween()
@@ -114,27 +113,27 @@ func notice():
 		reveal.tween_callback(banner.queue_free)
 
 func navigation():
-	A.strip(self,0,0,195,720,Color("#0511278a"))
+	A.strip(self,0,0,195,720,Color("#0a0a0d8a"))
 	var home=A.blank(self,show_page.bind("Overview"),12,9,175,70)
 	A.mark(home,"compass",0,6,56,56)
-	A.words(home,"RIFT",61,4,109,40,29,LIGHT,S.title(3))
-	A.words(home,"MANAGER",62,39,112,21,14,TEXT,S.title(2))
+	A.words(home,"LEAGUE",60,6,117,37,23,LIGHT,S.title(1))
+	A.words(home,"MANAGER",62,39,115,21,14,MUTED,S.title(2))
 	var current:=TABS.keys().find(page)
 	A.mark(self,"route",0,0,205,720,GOLD,current)
 	for i in range(TABS.size()):
 		var tab:String=TABS.keys()[i]
 		var at:Vector2=A.Mark.STOPS[i]
 		var b=A.blank(self,show_page.bind(tab),9,at.y-28,186,56,tab)
-		var hue=Color.WHITE if current==i else Color("#dbebff")
-		S.picture(b,S.icon(TABS[tab]),at.x-19,18,20,20,Color.WHITE if i==current else A.Mark.RAYS[i])
+		var hue=LIGHT if current==i else Color("#bcb8b2")
+		S.picture(b,S.icon(TABS[tab]),at.x-19,18,20,20,LIGHT if i==current else A.Mark.RAYS[i])
 		var label=A.words(b,tab,at.x+20,2,173-at.x,52,21 if i==current else 20,hue,S.BOLD if i==current else S.BODY)
-		label.add_theme_color_override("font_shadow_color",Color(A.Mark.RAYS[i],.44 if i==current else .18))
+		label.add_theme_color_override("font_shadow_color",Color(A.Mark.RAYS[i],.21 if i==current else .085))
 		label.add_theme_constant_override("shadow_outline_size",4 if i==current else 2)
 		label.add_theme_constant_override("shadow_offset_x",0)
 		label.add_theme_constant_override("shadow_offset_y",0)
 	A.button(self,"Saves  ·  %d"%League.active_slot,open_saves,17,650,163,51,"save")
 	var club:=League.team()
-	Crest.place(self,club.tag,224,6,57)
+	A.crest(self,club.tag,224,6,57)
 	A.words(self,club.name,292,5,329,37,24,TEXT)
 	A.cap(self,"%s    /    %s"%[club.region,League.data.stage],293,39,320,22,GOLD)
 	var week:=int(League.data.week)+1
@@ -223,11 +222,11 @@ func pick_backup(slot:int=0):
 	dialog.use_native_dialog=true
 	dialog.file_mode=FileDialog.FILE_MODE_SAVE_FILE if export_mode else FileDialog.FILE_MODE_OPEN_FILE
 	dialog.title="Export career" if export_mode else "Import into slot %d" % slot
-	dialog.add_filter("*.json","Rift Manager career")
+	dialog.add_filter("*.json","League Manager career")
 	add_child(dialog)
 	dialog.current_dir=OS.get_system_dir(OS.SYSTEM_DIR_DOWNLOADS)
 	if export_mode:
-		dialog.current_file="Rift-%s-%d-W%02d-%d.json" % [League.team().tag,int(League.data.year),int(League.data.week)+1,int(Time.get_unix_time_from_system())]
+		dialog.current_file="League-Manager-%s-%d-W%02d-%d.json" % [League.team().tag,int(League.data.year),int(League.data.week)+1,int(Time.get_unix_time_from_system())]
 	dialog.canceled.connect(dialog.queue_free)
 	dialog.file_selected.connect(func(path:String):
 		if export_mode:
@@ -238,14 +237,14 @@ func pick_backup(slot:int=0):
 		elif League.import_career(path,slot):
 			enter_club("Imported career into slot %d." % slot)
 		else:
-			open_saves("Import failed. Choose a readable Rift Manager save.",true))
+			open_saves("Import failed. Choose a readable League Manager save.",true))
 	dialog.popup_centered_ratio(.8)
 
 func save_slots():
 	A.mark(self,"rule",49,45,144,5)
 	A.mark(self,"rule",401,45,144,5)
-	A.cap(self,"The Aurora Atlas",192,25,209,42,GOLD,CENTER,18)
-	A.words(self,"Rift Manager",10,62,584,76,55,LIGHT,S.title(3),CENTER)
+	A.cap(self,"116 champions   /   S3",192,25,209,42,GOLD,CENTER,18)
+	A.words(self,"League Manager",6,57,592,76,49,LIGHT,S.title(2),CENTER)
 	A.mark(self,"compass",259,495,76,76)
 	A.mark(self,"rule",72,532,167,4)
 	A.mark(self,"rule",355,532,167,4)
@@ -280,9 +279,9 @@ func save_slots():
 		if not info.is_empty() or slot==confirm_delete:
 			A.mark(card,"ledger",5,3,620,97,GOLD if featured else BLUE,0,featured)
 		else:
-			S.fade(card,64,3,553,97,Color("#0b233ba9"),Color("#0c1a34b3"),false)
-			A.mark(card,"rule",75,98,532,3,Color("#8b7959"))
-		A.mark(card,"moon",8,25,52,52,GOLD if featured else Color("#c7c594"),slot-1)
+			S.fade(card,64,3,553,97,Color("#1b191aa9"),Color("#131316b3"),false)
+			A.mark(card,"rule",75,98,532,3,Color("#6b5744"))
+		A.mark(card,"moon",8,25,52,52,GOLD if featured else Color("#94846b"),slot-1)
 		if slot==confirm_delete:
 			A.words(card,"Delete slot %d?"%slot,76,11,217,38,23,RED)
 			A.words(card,"Also deletes its backup.",76,51,214,35,17,TEXT,S.BODY)
@@ -300,7 +299,7 @@ func save_slots():
 			A.words(card,"Unreadable save",80,9,377,38,22,RED)
 			A.words(card,"No valid backup for this slot.",80,48,355,35,17,MUTED,S.BODY)
 		else:
-			Crest.place(card,str(info.tag),69,21,55)
+			A.crest(card,str(info.tag),69,21,55)
 			A.words(card,info.name,134,5,247,34,22,TEXT)
 			A.words(card,"%s   /   %d   /   %s   /   W%02d"%[info.region,int(info.year),info.stage,int(info.week)],135,38,254,25,16,MUTED,S.BODY)
 			var stamp="%d W  /  %d L"%[int(info.wins),int(info.losses)]
@@ -333,11 +332,11 @@ func club_selection():
 		var t:Dictionary=League.seed_rows[i]
 		if region_filter!="All" and t.region!=region_filter: continue
 		if count%3==0: line=sheet_row(104)
-		var colour=S.team_color(t.tag)
+		var colour=A.club_color(t.tag)
 		var club=A.blank(line,new_game.bind(i),406*(count%3),2,398,99)
 		A.mark(club,"ledger",0,0,398,98,colour)
 		A.mark(club,"seal",2,12,75,75,GOLD)
-		Crest.place(club,t.tag,9,18,61)
+		A.crest(club,t.tag,9,18,61)
 		A.words(club,t.name,89,13,228,41,21,TEXT)
 		A.cap(club,t.region+"   /   "+t.tag,90,54,213,30,colour,HORIZONTAL_ALIGNMENT_LEFT,18)
 		A.words(club,str(int(t.base)),322,11,54,49,35,LIGHT,S.NUMBER,CENTER)
@@ -360,10 +359,10 @@ func club_field(parent:Control,placeholder:String,x:int,w:int,limit:int)->LineEd
 
 func create_club():
 	var shade=ColorRect.new()
-	shade.color=Color("#010710ee")
+	shade.color=Color("#040407ee")
 	shade.mouse_filter=Control.MOUSE_FILTER_STOP
 	S.pos(self,shade,0,0,1280,720)
-	var sheet=A.strip(shade,103,34,1074,646,Color("#071935"))
+	var sheet=A.strip(shade,103,34,1074,646,Color("#111116"))
 	sheet.mouse_filter=Control.MOUSE_FILTER_STOP
 	A.mark(sheet,"corners",0,0,1074,646,GOLD)
 	A.words(sheet,"Found a club",39,15,559,61,34,LIGHT,S.title(3))
@@ -378,15 +377,15 @@ func create_club():
 	var region=A.select(sheet,League.REGIONS,maxi(0,League.REGIONS.find(region_filter)),func(_i): pass,728,130,306,57)
 	var tip=A.words(sheet,"Your tag determines the colours and shape of your crest.",43,198,978,34,18,MUTED,S.BODY)
 	S.picture(sheet,A.SEA,18,241,544,306)
-	S.fade(sheet,388,241,185,308,Color(INK,0),Color("#071935"),false)
-	S.fade(sheet,14,424,550,127,Color(INK,0),Color("#071935"))
+	S.fade(sheet,388,241,185,308,Color(INK,0),Color("#111116"),false)
+	S.fade(sheet,14,424,550,127,Color(INK,0),Color("#111116"))
 	A.mark(sheet,"bloom",490,241,305,207,Color(BLUE,.26))
 	A.mark(sheet,"halo",577,276,127,127,BLUE,1,true)
-	var badge=Crest.place(sheet,"?",599,295,84)
+	var badge=A.crest(sheet,"?",599,295,84)
 	var update=func(input:String):
 		var letters:=input.strip_edges().to_upper()
 		badge.tag="?" if letters.is_empty() else letters
-		badge.tone=S.team_color(badge.tag)
+		badge.tone=A.club_color(badge.tag)
 		badge.pattern=absi(badge.tag.hash())%6
 		badge.queue_redraw()
 	tag.text_changed.connect(update)
@@ -417,7 +416,7 @@ func recruit(pool:String,role:int=-1):
 func vacant_charm(role:int,at:Vector2):
 	var b=A.blank(self,recruit.bind("Free agents",role),at.x-99,at.y+14,198,219,"Recruit "+League.ROLES[role])
 	var tint:Color=A.ROLE[role]
-	A.mark(b,"charm",0,0,198,219,tint,role).modulate=Color(.72,.79,.91,.73)
+	A.mark(b,"charm",0,0,198,219,tint,role).modulate=Color(.78,.79,.80,.78)
 	A.mark(b,"flag",66,97,66,23,INK)
 	A.cap(b,League.ROLES[role],66,96,66,25,tint,CENTER,16)
 	A.words(b,"Vacant",15,121,168,34,23,TEXT,S.BOLD,CENTER)
@@ -428,7 +427,7 @@ func vacant_row(role:int):
 	var color:Color=A.ROLE[role]
 	var line=sheet_row(96)
 	A.mark(line,"ledger",0,2,1016,91,color)
-	A.mark(line,"mask",4,7,78,78,color,role).modulate=Color(.8,.85,.96,.8)
+	A.mark(line,"mask",4,7,78,78,color,role).modulate=Color(.8,.82,.86,.8)
 	A.words(line,League.ROLES[role],101,11,220,40,25,color)
 	A.words(line,"Position open",101,48,355,29,18,MUTED,S.BODY)
 	A.button(line,"Free agents",recruit.bind("Free agents",role),565,20,213,53,"user-search")
@@ -480,9 +479,9 @@ func overview():
 		for i in range(2):
 			var team:Dictionary=t if i==0 else rival
 			var y:int=127+i*80
-			var color:Color=S.team_color(team.tag)
+			var color:Color=A.club_color(team.tag)
 			S.fade(self,228,y,360,61,Color(color,.115),Color(color,0),false)
-			Crest.place(self,team.tag,234,y-1,62)
+			A.crest(self,team.tag,234,y-1,62)
 			A.words(self,team.name,306,y-2,312,39,26,TEXT)
 			A.cap(self,"%d W    /    %d L     ·     %s"%[int(team.wins),int(team.losses),str(team.region)],307,y+33,282,27,color,HORIZONTAL_ALIGNMENT_LEFT,17)
 		A.mark(self,"rule",233,196,157,3)
@@ -541,10 +540,10 @@ func overview():
 		var pick_info:="Awaiting pick" if pick=="" else "%s  ·  %s"%[pick,League.Champions.style(role,pick)]
 		A.words(b,pick_info,14,147,170,24,16,tint,S.BODY,CENTER)
 		A.cap(b,"%d OVR"%League.overall(p),23,172,73,28,LIGHT,CENTER,20)
-		A.strip(b,99,178,1,16,Color("#6c6d66"))
+		A.strip(b,99,178,1,16,Color("#4d4641"))
 		A.cap(b,"%d POT"%int(p.potential),103,172,73,28,MUTED,CENTER,18)
 	var report=A.blank(self,training_report,224,651,1028,55)
-	A.mark(report,"flag",0,0,1028,54,Color("#081c36f9"))
+	A.mark(report,"flag",0,0,1028,54,Color("#151418f9"))
 	S.picture(report,S.icon("chart-no-axes-combined"),23,15,23,23,GOLD)
 	A.cap(report,"Training",58,7,111,39,LIGHT,HORIZONTAL_ALIGNMENT_LEFT,19)
 	A.strip(report,150,15,1,24,A.LINE)
@@ -655,7 +654,7 @@ func market(academy:bool):
 		var x:int=256*(displayed%4)
 		var color:Color=A.ROLE[role]
 		var ticket=A.blank(line,profile.bind(id),x,0,248,275)
-		A.strip(ticket,7,6,234,261,Color("#081a32f7"))
+		A.strip(ticket,7,6,234,261,Color("#101013f7"))
 		A.mark(ticket,"corners",8,7,232,258,color)
 		S.fade(ticket,10,9,228,129,Color(color,.17),Color(color,0))
 		A.mark(ticket,"mask",81,9,86,86,color,role)
@@ -722,10 +721,10 @@ func action(kind:String,id:int):
 
 func modal()->Panel:
 	var shade=ColorRect.new()
-	shade.color=Color("#010710e8")
+	shade.color=Color("#040407e8")
 	shade.mouse_filter=Control.MOUSE_FILTER_STOP
 	S.pos(self,shade,0,0,1280,720)
-	var sheet=S.panel_at(shade,72,48,1136,623,Color("#091932"),Color("#a87d45"),1)
+	var sheet=S.panel_at(shade,72,48,1136,623,Color("#101014"),Color("#8b7352"),1)
 	sheet.mouse_filter=Control.MOUSE_FILTER_STOP
 	A.mark(sheet,"corners",0,0,1136,623)
 	A.button(sheet,"Close",shade.queue_free,975,20,136,47,"x")
@@ -737,8 +736,8 @@ func profile(id:int):
 	var color:Color=A.ROLE[role]
 	var sheet=modal()
 	A.totem(sheet,role,2,2,274,619)
-	S.fade(sheet,2,273,274,348,Color("#04132900"),Color("#040e22ff"))
-	A.strip(sheet,2,412,274,209,Color("#05112dbb"))
+	S.fade(sheet,2,273,274,348,Color("#08090c00"),Color("#09090dff"))
+	A.strip(sheet,2,412,274,209,Color("#0a0b0fbb"))
 	A.mark(sheet,"corners",9,10,260,602,LIGHT)
 	A.cap(sheet,League.ROLES[role]+"    /    AGE %d"%int(p.age),20,418,238,32,color,CENTER,19)
 	A.words(sheet,p.name,19,450,239,50,32,TEXT,S.BOLD,CENTER)
@@ -784,14 +783,14 @@ func profile(id:int):
 func edit_name(id:int):
 	var p:=League.player(id)
 	var shade=ColorRect.new()
-	shade.color=Color("#010710e8")
+	shade.color=Color("#040407e8")
 	shade.mouse_filter=Control.MOUSE_FILTER_STOP
 	S.pos(self,shade,0,0,1280,720)
 	# Keep all input and actions above the landscape keyboard.
-	var panel=S.panel_at(shade,254,36,772,235,Color("#0c1b2b"),Color("#bd9d67"),6)
+	var panel=S.panel_at(shade,254,36,772,235,Color("#141417"),Color("#8b765d"),6)
 	panel.mouse_filter=Control.MOUSE_FILTER_STOP
 	A.totem(panel,int(p.role),2,2,146,231)
-	S.fade(panel,2,116,146,117,Color("#04101a00"),Color("#04101af8"))
+	S.fade(panel,2,116,146,117,Color("#0d0e1000"),Color("#0d0e10f8"))
 	A.words(panel,League.ROLES[int(p.role)],13,184,121,37,23,A.ROLE[int(p.role)],S.NUMBER,HORIZONTAL_ALIGNMENT_CENTER)
 	A.words(panel,"Edit nickname",174,13,456,46,26,GOLD,S.title())
 	var entry=LineEdit.new()
@@ -857,18 +856,18 @@ func tactics():
 		var on:bool=i==plan
 		A.mark(b,"seal",51,0,60,60,GOLD,0,on)
 		S.picture(b,S.icon(icons[i]),67,16,28,28,TEXT if on else LIGHT)
-		A.mark(b,"flag",4,57,154,33,A.PAPER if on else Color("#081b35"),0,on)
-		A.words(b,League.PLANS[i],14,56,134,34,17,INK if on else TEXT,S.BOLD,CENTER)
+		A.mark(b,"flag",4,57,154,33,A.PAPER if on else Color("#151317"),0,on)
+		A.words(b,League.PLANS[i],14,56,134,34,17,LIGHT if on else TEXT,S.BOLD,CENTER)
 		b.disabled=locked
 	var opp:=League.next_opponent()
 	A.mark(self,"corners",861,156,380,518,GOLD)
-	A.strip(self,862,157,378,516,Color("#061834d9"))
+	A.strip(self,862,157,378,516,Color("#101013d9"))
 	S.picture(self,A.SEA,869,165,364,205)
 	S.fade(self,868,290,365,85,Color(INK,0),INK)
 	if opp>=0:
 		var team:Dictionary=League.data.teams[opp]
 		A.mark(self,"seal",1012,299,78,78)
-		Crest.place(self,team.tag,1018,305,66)
+		A.crest(self,team.tag,1018,305,66)
 		A.cap(self,"Opponent plan",880,380,341,31,BLUE,CENTER,18)
 		A.words(self,team.name,883,409,335,42,25,TEXT,S.BOLD,CENTER)
 		var choices:Array=["Use default"]+League.PLANS
@@ -917,11 +916,11 @@ func standings():
 		var current:bool=id==int(League.data.club)
 		var line=sheet_row(65)
 		var pct:=float(club.wins)/maxi(1,int(club.wins)+int(club.losses))
-		var color:=GOLD if current else S.team_color(club.tag)
+		var color:=GOLD if current else A.club_color(club.tag)
 		A.mark(line,"ledger",2,0,1013,64,color,0,current)
 		A.mark(line,"seal",6,7,50,50,GOLD,0,current)
 		A.words(line,str(i+1),6,9,50,46,23,LIGHT if i<3 else TEXT,S.NUMBER,CENTER)
-		Crest.place(line,club.tag,66,5,54)
+		A.crest(line,club.tag,66,5,54)
 		var values:Array=[str(i+1),club.name,club.region,str(int(club.wins)),str(int(club.losses)),"%.1f%%"%(pct*100)]
 		for j in range(1,6):
 			A.words(line,values[j],columns[j],8,320 if j==1 else 90,47,21,LIGHT if current else (color if j==2 else TEXT),S.BOLD if j==1 else S.NUMBER)
@@ -947,11 +946,11 @@ func history():
 		A.cap(line,"%d min"%int(r.duration),82,47,109,31,MUTED,HORIZONTAL_ALIGNMENT_LEFT,18)
 		A.words(line,str(r.stage),208,14,174,34,19,TEXT)
 		A.cap(line,"%d  /  W%02d"%[int(r.year),int(r.week)+1],208,47,173,29,MUTED)
-		Crest.place(line,a.tag,368,15,62)
-		Crest.place(line,b.tag,754,15,62)
-		A.words(line,a.tag,425,20,91,53,25,S.team_color(a.tag),S.NUMBER,CENTER)
+		A.crest(line,a.tag,368,15,62)
+		A.crest(line,b.tag,754,15,62)
+		A.words(line,a.tag,425,20,91,53,25,A.club_color(a.tag),S.NUMBER,CENTER)
 		A.words(line,"%d   –   %d"%[int(r.kills[0]),int(r.kills[1])],516,13,150,67,36,LIGHT,S.NUMBER,CENTER)
-		A.words(line,b.tag,663,20,91,53,25,S.team_color(b.tag),S.NUMBER,CENTER)
+		A.words(line,b.tag,663,20,91,53,25,A.club_color(b.tag),S.NUMBER,CENTER)
 		A.button(line,"Box score",box_score.bind(r),835,22,155,51,"chart-column")
 		shown+=1
 		if shown>=40: break
@@ -971,7 +970,7 @@ func box_score(r:Dictionary):
 		var team_id:int=int(r.a) if side==0 else int(r.b)
 		var t:Dictionary=League.data.teams[team_id]
 		var tone=BLUE if int(r.winner)==team_id else RED
-		Crest.place(sheet,t.tag,x,89,61)
+		A.crest(sheet,t.tag,x,89,61)
 		A.words(sheet,t.name,x+76,86,301,37,23,TEXT)
 		A.cap(sheet,"Victory" if int(r.winner)==team_id else "Defeat",x+76,121,217,27,tone,HORIZONTAL_ALIGNMENT_LEFT,17)
 		A.cap(sheet,"%d kills"%int(r.kills[side]),x+374,91,137,47,GOLD,RIGHT,24)
@@ -1004,7 +1003,7 @@ func staff_page():
 		var member:=Staff.member(League.data,i)
 		var b=A.blank(self,staff_select.bind(i),224+232*(i%2),145+122*(i/2),225,116,Staff.ROLES[i])
 		var current:=i==pos
-		A.strip(b,4,4,217,108,Color("#122f45ed") if current else Color("#091c34ee"))
+		A.strip(b,4,4,217,108,Color("#251d20ed") if current else Color("#131316ee"))
 		A.mark(b,"bloom",-6,0,234,118,Color(colour_i,.24 if current else .06))
 		if current: A.mark(b,"corners",4,4,217,108,colour_i)
 		else: A.mark(b,"rule",15,109,193,3,Color(colour_i,.6))
@@ -1016,9 +1015,9 @@ func staff_page():
 	if locked: caption="Finish the fixture or reset your draft to hire."
 	elif staff_count:
 		caption="Last week’s net income from staff    "+money_delta(int(League.data.staff_net)) if League.data.has("staff_net") else "Weekly pay starts when you advance."
-	A.strip(self,226,639,455,49,Color("#08192ddf"))
+	A.strip(self,226,639,455,49,Color("#121216df"))
 	A.words(self,caption,225,640,456,48,18,MUTED,S.BODY,CENTER)
-	var desk=A.strip(self,704,145,539,546,Color("#071933f5"))
+	var desk=A.strip(self,704,145,539,546,Color("#111115f5"))
 	A.mark(desk,"bloom",0,-10,539,154,Color(colour,.12))
 	A.mark(desk,"corners",0,0,539,546,colour)
 	A.words(desk,title,24,9,487,44,26,LIGHT,S.title(1))
@@ -1039,7 +1038,7 @@ func staff_page():
 		var offer:=Staff.candidate(League.data,pos,rank)
 		var y:int=237+rank*97
 		var active:bool=occupied and item.name==offer.name and int(item.rank)==rank
-		A.strip(desk,16,y,507,89,Color("#0c293e") if not active else Color("#124442"))
+		A.strip(desk,16,y,507,89,Color("#1a191d") if not active else Color("#1b2826"))
 		A.words(desk,offer.name+"    /    "+Staff.TIERS[rank],26,y+1,319,31,20,TEXT)
 		A.words(desk,Staff.benefit(pos,rank+1),26,y+31,308,27,18,colour)
 		A.words(desk,"$%s per week"%format_number(offer.wage),26,y+57,289,28,17,MUTED,S.BODY)
@@ -1055,9 +1054,9 @@ func staff_confirm(rank:int):
 	var pos:=staff_index
 	var old:=Staff.member(League.data,pos)
 	var shade=ColorRect.new()
-	shade.color=Color("#010710e8")
+	shade.color=Color("#040407e8")
 	S.pos(self,shade,0,0,1280,720)
-	var sheet=A.strip(shade,292,146,696,427,Color("#071935"))
+	var sheet=A.strip(shade,292,146,696,427,Color("#111116"))
 	sheet.mouse_filter=Control.MOUSE_FILTER_STOP
 	A.mark(sheet,"corners",0,0,696,427,GOLD)
 	A.cap(sheet,Staff.ROLES[pos],33,19,612,38,GOLD,HORIZONTAL_ALIGNMENT_LEFT,21)
@@ -1088,9 +1087,9 @@ func staff_confirm(rank:int):
 
 func scout_role():
 	var shade=ColorRect.new()
-	shade.color=Color("#010710e8")
+	shade.color=Color("#040407e8")
 	S.pos(self,shade,0,0,1280,720)
-	var sheet=A.strip(shade,176,178,928,364,Color("#071935"))
+	var sheet=A.strip(shade,176,178,928,364,Color("#111116"))
 	A.mark(sheet,"corners",0,0,928,364,GOLD)
 	A.words(sheet,"Scout a prospect",32,16,673,65,30,LIGHT,S.title(2))
 	A.button(sheet,"Cancel",shade.queue_free,744,25,149,50,"x")

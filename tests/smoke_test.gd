@@ -105,7 +105,7 @@ func run():
 	nickname_checks(state,manager)
 	root.remove_child(manager)
 	manager.free()
-	print("Rift Manager checks: %d failures" % failures)
+	print("League Manager checks: %d failures" % failures)
 	quit(0 if failures==0 else 1)
 
 func buttons(manager, title:String) -> Array:
@@ -214,7 +214,7 @@ func draft_checks(state,manager):
 			seen[pick]=true
 			combinations+=1
 			check(not state.Champions.style(role,pick).is_empty(),"Archetype for "+pick)
-	check(seen.size()==173 and combinations==244,"Full champion pool and flex positions")
+	check(seen.size()==116 and combinations==184,"Full champion pool and flex positions")
 	var a=state.team_lineup(0)
 	var b=state.team_lineup(1)
 	var sim=preload("res://match_sim.gd")
@@ -224,7 +224,7 @@ func draft_checks(state,manager):
 	for side in range(2):
 		for p in r.players[side]: picks[p.champion]=true
 	check(picks.size()==10,"Opponent picks avoid all duplicates")
-	a[0].champion="Ornn"
+	a[0].champion="Malphite"
 	var front=sim.play(a,b,0,0,8310,false)
 	a[0].champion="Fiora"
 	var split=sim.play(a,b,0,0,8310,false)
@@ -251,7 +251,7 @@ func draft_checks(state,manager):
 	state.data.pending={}
 	state.pending_match={}
 	state.save_game()
-	print("Checked automatic drafting, tactics, 173 champions, 244 role choices and unique picks.")
+	print("Checked automatic drafting, tactics, 116 champions, 184 role choices and unique picks.")
 
 func combat_checks(arena):
 	var sequence=preload("res://combat/sequence.gd")

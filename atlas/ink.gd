@@ -8,13 +8,13 @@ const GOLD=Mark.GOLD
 const BLUE=Mark.BLUE
 const ROLE=Mark.ROLE
 const LIGHT=Mark.LIGHT
-const RED=Color("#ff9178")
-const TEXT=Color("#fff0d6")
-const MUTED=Color("#b2c7d7")
-const CARD=Color("#122941")
-const LINE=Color("#435b68")
-const PAPER=Color("#f8ce81")
-const ORANGE=Mark.ORANGE
+const RED=Color("#ce897b")
+const TEXT=Color("#d9d4c9")
+const MUTED=Color("#aaa59e")
+const CARD=Color("#19191d")
+const LINE=Color("#524b4b")
+const PAPER=Color("#5d2429")
+const CLARET=Mark.CLARET
 const SEA=Mark.SEA
 const MASKS=Mark.MASKS
 const CENTER=HORIZONTAL_ALIGNMENT_CENTER
@@ -63,10 +63,10 @@ static func strip(parent:Node,x:float,y:float,w:float,h:float,c:Color):
 static func make_theme()->Theme:
 	var t=S.game_theme()
 	for type in ["Button","OptionButton"]:
-		t.set_stylebox("normal",type,S.box(Color("#112844"),Color("#b79762"),2,12,8))
-		t.set_stylebox("hover",type,S.box(Color("#1a3a50"),GOLD,2,12,8))
-		t.set_stylebox("pressed",type,S.box(Color("#154956"),BLUE,2,12,8))
-		t.set_stylebox("disabled",type,S.box(Color("#0c1c36"),Color("#2b4357"),2,12,8))
+		t.set_stylebox("normal",type,S.box(Color("#17171b"),Color("#796754"),2,12,8))
+		t.set_stylebox("hover",type,S.box(Color("#2a2424"),GOLD,2,12,8))
+		t.set_stylebox("pressed",type,S.box(Color("#3d2c2d"),BLUE,2,12,8))
+		t.set_stylebox("disabled",type,S.box(Color("#111114"),Color("#302c2c"),2,12,8))
 		# Godot scales skew by the height of the control. Keep the tips within
 		# four pixels of the hit area, including while a menu is open.
 		for state in ["normal","pressed","hover","disabled"]:
@@ -75,11 +75,11 @@ static func make_theme()->Theme:
 		t.set_color("font_focus_color",type,TEXT)
 		t.set_color("font_hover_color",type,LIGHT)
 	t.set_stylebox("panel","PopupMenu",S.box(INK,GOLD,1,16,14))
-	t.set_stylebox("hover","PopupMenu",S.box(Color("#163950"),GOLD))
+	t.set_stylebox("hover","PopupMenu",S.box(Color("#2f2525"),GOLD))
 	t.set_color("font_color","PopupMenu",TEXT)
 	t.set_color("font_hover_color","PopupMenu",LIGHT)
 	t.set_color("font_color","Label",TEXT)
-	t.set_stylebox("scroll","VScrollBar",S.box(Color("#16293b"),Color.TRANSPARENT,2,3,1))
+	t.set_stylebox("scroll","VScrollBar",S.box(Color("#1b1a1e"),Color.TRANSPARENT,2,3,1))
 	for state in ["grabber","grabber_highlight","grabber_pressed"]:
 		t.set_stylebox(state,"VScrollBar",S.box(GOLD,Color.TRANSPARENT,0,3,6))
 	return t
@@ -96,7 +96,7 @@ static func blank(parent:Node,call:Callable,x:float,y:float,w:float,h:float,titl
 	for state in ["font_color","font_pressed_color","font_hover_color","font_disabled_color","font_focus_color"]:
 		b.add_theme_color_override(state,Color.TRANSPARENT)
 	b.pressed.connect(call)
-	b.mouse_entered.connect(func(): b.modulate=Color(1.13,1.12,1.07))
+	b.mouse_entered.connect(func(): b.modulate=Color(1.07,1.06,1.04))
 	b.mouse_exited.connect(func(): b.modulate=Color.WHITE)
 	b.button_down.connect(func(): b.modulate=Color(.84,.9,1.0))
 	b.button_up.connect(func(): b.modulate=Color.WHITE)
@@ -105,8 +105,8 @@ static func blank(parent:Node,call:Callable,x:float,y:float,w:float,h:float,titl
 
 static func button(parent:Node,title:String,action:Callable,x:float,y:float,w:float,h:float,glyph:String="",primary:bool=false,soft:bool=false)->Button:
 	var b:=blank(parent,action,x,y,w,h,title)
-	var ink:=INK if primary else (BLUE if soft else TEXT)
-	if not soft: mark(b,"flag",0,0,w,h,PAPER if primary else Color("#102841"),0,primary)
+	var ink:=Color("#eadcc4") if primary else (BLUE if soft else TEXT)
+	if not soft: mark(b,"flag",0,0,w,h,PAPER if primary else Color("#19171a"),0,primary)
 	var space:=27 if not glyph.is_empty() else 0
 	var font_size:=20 if h>48 else 18
 	while font_size>15 and S.BOLD.get_string_size(title,HORIZONTAL_ALIGNMENT_LEFT,-1,font_size).x>w-23-space:
@@ -135,25 +135,36 @@ static func select(parent:Node,options:Array,initial:int,callback:Callable,x:flo
 	S.pos(parent,o,x,y,w,h)
 	return o
 
+static func club_color(tag:String)->Color:
+	# Keep club identities legible, with a much narrower range of saturation.
+	var c:=S.team_color(tag)
+	return Color.from_hsv(c.h,minf(c.s*.53,.37),.77)
+
+static func crest(parent:Node,tag:String,x:float,y:float,extent:float):
+	var emblem=preload("res://ui/crest.gd").place(parent,tag,x,y,extent)
+	emblem.tone=club_color(tag)
+	emblem.modulate=Color(.92,.9,.86)
+	return emblem
+
 static func sky(parent:Node,mode:String):
 	strip(parent,0,0,1280,720,INK)
-	# Star field and wave border are physical slices of the same print.
-	art(parent,SEA,Rect2(0,0,336,198),0,0,1280,720,Color(.54,.65,.82,.59))
-	strip(parent,0,0,1280,720,Color("#05142c83"))
+	# The active illustration is framed by shadows. No filters affect text or controls.
 	if mode=="Saves":
-		S.picture(parent,SEA,-40,138,714,402)
-		S.fade(parent,530,138,145,402,Color(INK,0),INK,false)
-		S.fade(parent,0,442,645,103,Color(INK,0),INK)
-		S.fade(parent,0,133,662,36,INK,Color(INK,0))
+		S.picture(parent,SEA,-122,112,850,478,Color(.86,.85,.85))
+		S.fade(parent,465,110,265,484,Color(INK,0),INK,false)
+		S.fade(parent,0,455,732,137,Color(INK,0),INK)
+		S.fade(parent,0,111,730,60,INK,Color(INK,0))
+		mark(parent,"rain",0,121,590,406)
 	elif mode=="Overview":
-		S.picture(parent,SEA,578,61,711,400)
-		S.fade(parent,575,61,69,401,INK,Color(INK,0),false)
-		S.fade(parent,573,61,707,19,INK,Color(INK,0))
-		S.fade(parent,560,345,720,118,Color(INK,0),INK)
-	elif mode!="Choose club":
-		S.picture(parent,SEA,506,75,774,436,Color(1,1,1,.115))
-		S.fade(parent,506,70,201,446,INK,Color(INK,0),false)
-		S.fade(parent,489,321,791,192,Color(INK,0),INK)
-	art(parent,SEA,Rect2(0,804,1672,137),0,615,1280,105,Color(1,1,1,.83 if mode=="Saves" else .48))
-	S.fade(parent,0,613,1280,53,INK,Color(INK,0))
-	if mode in ["Overview","Saves"]: mark(parent,"lights",0,0,1280,554)
+		S.picture(parent,SEA,522,62,772,435,Color(.83,.82,.83))
+		S.fade(parent,521,61,170,439,INK,Color(INK,0),false)
+		S.fade(parent,520,61,760,29,INK,Color(INK,0))
+		S.fade(parent,517,326,763,174,Color(INK,0),INK)
+		mark(parent,"rain",565,72,715,348)
+	else:
+		S.picture(parent,SEA,230,65,1128,635,Color(.85,.83,.8,.16))
+		S.fade(parent,229,64,233,639,INK,Color(INK,0),false)
+		S.fade(parent,228,64,1052,81,INK,Color(INK,0))
+		S.fade(parent,226,431,1054,272,Color(INK,0),INK)
+	art(parent,SEA,Rect2(0,751,1672,190),0,574,1280,146,Color(1,.95,.9,.43))
+	S.fade(parent,0,573,1280,92,INK,Color(INK,0))

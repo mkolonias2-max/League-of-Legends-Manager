@@ -3,14 +3,14 @@ extends Control
 # so the illuminated parts and their corresponding touch areas stay aligned.
 const SEA=preload("res://atlas/sea.webp")
 const MASKS=preload("res://atlas/masks.webp")
-const GOLD=Color("#efbd6c")
-const LIGHT=Color("#ffe6a9")
-const BLUE=Color("#68dfd3")
-const INK=Color("#04122c")
-const ORANGE=Color("#fa5d32")
-const LINE=Color("#777057")
-const TWILIGHT=Color("#112b45")
-const ROLE=[Color("#ffb443"),Color("#43d6a4"),Color("#d49cff"),Color("#ff7556"),Color("#66e9ee")]
+const GOLD=Color("#b19a78")
+const LIGHT=Color("#d5c6ab")
+const BLUE=Color("#90afa8")
+const INK=Color("#090a0d")
+const CLARET=Color("#752d32")
+const LINE=Color("#605445")
+const TWILIGHT=Color("#211f22")
+const ROLE=[Color("#c6a579"),Color("#91ab97"),Color("#b7a0bb"),Color("#c78471"),Color("#91adb8")]
 const STOPS=[Vector2(39,121),Vector2(35,181),Vector2(42,241),Vector2(38,301),Vector2(34,361),Vector2(41,421),Vector2(38,481),Vector2(35,541),Vector2(40,601)]
 var shape:String
 var tone:Color=GOLD
@@ -23,11 +23,11 @@ var stars:Array=[]
 
 func _ready():
 	mouse_filter=Control.MOUSE_FILTER_IGNORE
-	set_process(shape in ["lights","orbit","needle","route","halo"])
-	if shape=="lights":
+	set_process(shape in ["rain","orbit","needle","route","halo"])
+	if shape=="rain":
 		var r=RandomNumberGenerator.new()
 		r.seed=86007
-		for i in range(60):
+		for i in range(135):
 			stars.append(Vector3(r.randf()*size.x,r.randf()*size.y,r.randf_range(.62,2.1)))
 
 func _process(delta):
@@ -76,7 +76,7 @@ func medallion(p:Vector2,r:float):
 	for i in range(64):
 		var d:=Vector2.from_angle(i*TAU/64)
 		xy.append(p+d*(r-1.42))
-		uv.append(Vector2((index+.5)/5.0,.407)+d*(img.x/5.0-6)/2.0/img)
+		uv.append(Vector2((index+.5)/5.0,.452)+d*(img.x/5.0-8)/2.0/img)
 	draw_polygon(xy,PackedColorArray([Color.WHITE]),uv,MASKS)
 	circle(p,r-1,colour,1.65)
 	circle(p,r+2.6,GOLD,1.0)
@@ -105,7 +105,7 @@ func medal(p:Vector2,r:float):
 	if phase!=0: star(p+Vector2(r*.31,-r*.22),r*.16,LIGHT)
 
 static var mist:GradientTexture2D
-const RAYS=[Color("#72fff0"),Color("#98c8ff"),Color("#cba3ff"),Color("#85facc"),Color("#89cdff"),Color("#d4afff"),Color("#ffcf99"),Color("#96efff"),Color("#b2adff")]
+const RAYS=[Color("#cdbb9b"),Color("#a4adae"),Color("#b6a4b3"),Color("#a2ac93"),Color("#a4aeb9"),Color("#b899a3"),Color("#c5a988"),Color("#a5b2b1"),Color("#a9a2b3")]
 
 func glow(p:Vector2,extent:Vector2,colour:Color):
 	if not mist:
@@ -124,40 +124,40 @@ func glow(p:Vector2,extent:Vector2,colour:Color):
 func halo(p:Vector2,r:float,hue:Color,active:bool,phase:float):
 	var turn:=time*.45+phase
 	var shine:=.5+.5*sin(turn*2)
-	glow(p,Vector2.ONE*r*(4.4+.22*shine),Color(hue,.56 if active else .24))
-	glow(p,Vector2.ONE*r*2.7,Color(hue,.59 if active else .26))
-	draw_circle(p,r,Color("#08132ce4"),true,-1,true)
-	glow(p+Vector2(-1,5),Vector2(r*2,r*1.7),Color(hue,.55 if active else .21))
+	glow(p,Vector2.ONE*r*(4.4+.22*shine),Color(hue,.32 if active else .09))
+	glow(p,Vector2.ONE*r*2.7,Color(hue,.31 if active else .13))
+	draw_circle(p,r,Color("#100f12e4"),true,-1,true)
+	glow(p+Vector2(-1,5),Vector2(r*2,r*1.7),Color(hue,.27 if active else .11))
 	circle(p,r-1,Color(hue,.72 if active else .35),.9)
-	draw_arc(p,r+2,turn,turn+2.35,27,Color(hue,.86),1,true)
+	draw_arc(p,r+2,turn,turn+2.35,27,Color(hue,.54),1,true)
 	draw_arc(p,r+2,turn+PI,turn+PI+2.5,27,Color(hue,.46),1,true)
 	ellipse(p,Vector2(r*1.34,r*.76),Color(hue,.35 if active else .21),-.68+.16*sin(turn))
 	for k in range(2):
 		var spot:=p+Vector2.from_angle(turn+k*PI)*(r+2)
-		glow(spot,Vector2(27,20),Color(hue,.86))
-		star(spot,(8.5 if active else 4.3)+1.2*shine,Color.WHITE)
+		glow(spot,Vector2(27,20),Color(hue,.54))
+		star(spot,(6.1 if active else 3.1)+shine,Color(LIGHT,.81))
 	if active:
 		for k in [0,1]:
 			var tip:=p+Vector2.from_angle(float(k)*PI-PI*.5)*(r+4)
-			diamond(tip,4.0,Color.WHITE,.52)
+			diamond(tip,4.0,LIGHT,.52)
 
-func aurora():
-	# Aurora threads move behind a stationary column of tap targets.
+func tracery():
+	# Silver filaments float behind stationary controls.
 	for n in range(7):
 		var path:=PackedVector2Array()
 		for step in range(64):
 			var y:=float(step)*9+77
 			var x:=34+sin(y*.019+time*.29+n*.24)*15+sin(y*.035-time*.4+n*.4)*4
 			path.append(Vector2(x,y))
-		draw_polyline(path,Color(RAYS[n],.068 if n not in [1,5] else .2),.9 if n%2 else 1.65,true)
+		draw_polyline(path,Color(RAYS[n],.035 if n not in [1,5] else .095),.9 if n%2 else 1.65,true)
 	var at:Vector2=STOPS[index]
 	var col:Color=RAYS[index]
-	glow(Vector2(102,at.y),Vector2(240,78),Color(col,.32))
+	glow(Vector2(102,at.y),Vector2(240,78),Color(col,.19))
 	for i in range(9):
 		var p:Vector2=STOPS[i]
 		var c:Color=RAYS[i]
 		var live:=i==index
-		glow(Vector2(98,p.y+5),Vector2(181,42),Color(c,.18 if live else .055))
+		glow(Vector2(98,p.y+5),Vector2(181,42),Color(c,.095 if live else .022))
 		if live:
 			for n in range(5):
 				var ribbon:=PackedVector2Array()
@@ -167,20 +167,20 @@ func aurora():
 					var x:=p.x-23+t*(216-p.x)
 					var y:=p.y+sin(PI*t)*(20+4*sin(8*t+time+n*.54))*(1 if n<3 else -1)
 					ribbon.append(Vector2(x,y))
-					colors.append(Color(c,.08+sin(PI*t)*(.44 if n in [0,3] else .18)))
+					colors.append(Color(c,.08+sin(PI*t)*(.29 if n in [0,3] else .085)))
 				draw_polyline_colors(ribbon,colors,1.1,true)
 			var tip:=Vector2(191,p.y)
 			glow(tip,Vector2(44,55),Color(c,.36))
-			star(tip,9+sin(time*2.0)*2,Color.WHITE)
+			star(tip,7+sin(time*1.6)*2,LIGHT)
 			diamond(tip,5,c,.48)
 		halo(p,20 if live else 16,c,live,i*1.28)
 	for i in range(45):
 		var y:=fposmod(i*48.722-time*(3+i%6),542.0)+88
 		var point:=Vector2(30+24*sin(i*7.31+time*.24)+i%3*13,y)
 		var pulse:float=.48+.45*sin(i*.86+time*1.4)
-		star(point,1.4+pulse*2.1,Color(RAYS[i%9],pulse))
-	draw_arc(Vector2(-1381,355),1583,-.23,.23,80,Color(BLUE,.36),1.2,true)
-	draw_arc(Vector2(-1376,355),1583,-.23,.23,80,Color("#bfafff48"),1,true)
+		star(point,1.4+pulse*2.1,Color(RAYS[i%9],pulse*.47))
+	draw_arc(Vector2(-1381,355),1583,-.23,.23,80,Color(GOLD,.3),1.2,true)
+	draw_arc(Vector2(-1376,355),1583,-.23,.23,80,Color("#8e745948"),1,true)
 
 func _draw():
 	var w:float=size.x
@@ -192,29 +192,30 @@ func _draw():
 			medallion(center,w*.5-3.5)
 		"moon":
 			medal(center,w*.5-1)
-		"lights":
-			for s in stars:
-				var p=Vector2(s.x+3*sin(time*.27+s.z),s.y+5*sin(time*.21+s.x))
-				var f:float=(1+sin(s.y+time*s.z))*.46
-				if s.z>1.82:
-					star(p,s.z*(1+f*2),Color(LIGHT,.39+.54*f))
-				else: draw_circle(p,s.z*.64,Color(LIGHT,.13+.74*f))
+		"rain":
+			# Short, windblown strokes over the mountains. Fade at the panel edges.
+			for drop in stars:
+				var fall:float=fposmod(drop.y+time*(54+47*drop.z),h)
+				var x:=fposmod(float(drop.x)-fall*.36,w)
+				var p:=Vector2(x,fall)
+				var fade:float=sin(PI*fall/h)*sin(PI*x/w)
+				draw_line(p,p+Vector2(-2.2,6.2)*drop.z,Color("#b0b0b0",.066*fade*drop.z),.8,true)
 		"compass":
 			var r:=w*.423
-			draw_circle(center,r*.97,Color("#081833"),true,-1,true)
+			draw_circle(center,r*.97,Color("#110f12"),true,-1,true)
 			circle(center,r,GOLD,1.06)
 			circle(center,.85*r,Color(GOLD,.68))
-			ticks(center,r*.68,32,Color(GOLD,.75),PI/16)
+			ticks(center,r*.68,32,Color(GOLD,.55),PI/16)
 			for i in range(8):
 				var u:=Vector2.from_angle(PI*i*.25)
 				var d:=u.orthogonal()
 				var tip:=center+u*r*(1.135 if i%2==0 else .662)
 				var shoulder:=d*r*.145
 				tile(PackedVector2Array([center,tip,center+shoulder]),LIGHT,clear)
-				tile(PackedVector2Array([center,tip,center-shoulder]),ORANGE if i%2==0 else GOLD.darkened(.29),clear)
+				tile(PackedVector2Array([center,tip,center-shoulder]),CLARET if i%2==0 else GOLD.darkened(.29),clear)
 			draw_circle(center,r*.224,INK)
-			draw_circle(center,r*.137,ORANGE)
-		"route": aurora()
+			draw_circle(center,r*.137,CLARET)
+		"route": tracery()
 		"halo": halo(center,w*.42,tone,lit,float(index))
 		"bloom": glow(center,size,tone)
 		"rule":
@@ -222,14 +223,14 @@ func _draw():
 			for v in [0,w]: diamond(Vector2(v,h*.5),3.7,tone)
 		"flag":
 			var path:=PackedVector2Array([Vector2(9,0),Vector2(w-8,0),Vector2(w,h*.5),Vector2(w-9,h),Vector2(9,h),Vector2(0,h*.5)])
-			tile(path,tone,LIGHT if lit else Color(GOLD,.75))
+			tile(path,tone,Color(GOLD,.85 if lit else .52))
 			if lit:
-				line(Vector2(12,h-4),Vector2(w-12,h-4),Color(INK,.31),1.1)
-				line(Vector2(12,4),Vector2(w-12,4),Color(INK,.31))
+				line(Vector2(12,h-4),Vector2(w-12,h-4),Color(GOLD,.24),1.1)
+				line(Vector2(12,4),Vector2(w-12,4),Color(GOLD,.24))
 		"rank":
 			var r:=w*.5-9
-			draw_circle(center,r+7,Color("#04122cf5"),true,-1,true)
-			draw_circle(center+Vector2(-4,-2),r-6,ORANGE,true,-1,true)
+			draw_circle(center,r+7,Color("#090a0df5"),true,-1,true)
+			draw_circle(center+Vector2(-4,-2),r-6,CLARET,true,-1,true)
 			draw_circle(center+Vector2(1,2),r-7,INK,true,-1,true)
 			circle(center,r+5,Color(GOLD,.8))
 			circle(center,r-3,Color(GOLD,.52))
@@ -251,7 +252,7 @@ func _draw():
 					var p:=start.lerp(end,t)+Vector2(0,4*t*(1-t)*minf(24,absf(end.x-start.x)*.16))
 					line_points.append(p)
 					if n in [10,14]: draw_circle(p,1.6,GOLD)
-				draw_polyline(line_points,Color(GOLD,.77),1.3,true)
+				draw_polyline(line_points,Color(GOLD,.56),1.3,true)
 				diamond(line_points[12],4.6,LIGHT,.71)
 			for pos in points:
 				diamond(pos,6,GOLD,.68)
@@ -261,9 +262,9 @@ func _draw():
 			var mid:=w*.5
 			# A lacquer ribbon with a pointed end, embroidered with its role colour.
 			var path:=PackedVector2Array([Vector2(10,65),Vector2(mid,39),Vector2(w-10,65),Vector2(w-10,h-20),Vector2(mid,h),Vector2(10,h-20)])
-			tile(path,Color("#071831f6"),c.darkened(.37))
+			tile(path,Color("#100f12f6"),c.darkened(.53))
 			var inset:=PackedVector2Array([Vector2(15,77),Vector2(15,h-24),Vector2(mid,h-5),Vector2(w-15,h-24),Vector2(w-15,77)])
-			draw_polyline(inset,Color(c,.35),1,true)
+			draw_polyline(inset,Color(c,.23),1,true)
 			diamond(Vector2(mid,h-5),4.2,c)
 			for k in [-1,1]:
 				line(Vector2(mid+k*51,70),Vector2(mid+k*(mid-10),65),c)
@@ -272,7 +273,7 @@ func _draw():
 		"ledger":
 			var end:=w-6
 			var path:=PackedVector2Array([Vector2(35,1),Vector2(end-14,1),Vector2(end,15),Vector2(end,h-1),Vector2(35,h-1),Vector2(4,h*.5)])
-			tile(path,Color("#103046f5") if lit else Color("#081a31ed"),Color(tone,.42 if lit else .23))
+			tile(path,Color("#282021f5") if lit else Color("#111215ed"),Color(tone,.42 if lit else .23))
 			line(Vector2(end-14,1),Vector2(end,15),Color(tone,.88),1.5)
 			line(Vector2(48,h-1),Vector2(115,h-1),tone,1.45)
 			diamond(Vector2(115,h-1),3.1,tone)
@@ -284,7 +285,7 @@ func _draw():
 				var p:Vector2=points[i]
 				var axis:Vector2=(p-center).normalized()
 				line(center+axis*114,p-axis*35,Color(GOLD,.65 if i==index else .28))
-				diamond(center.lerp(p,.73),4.5,ORANGE if i==index else GOLD)
+				diamond(center.lerp(p,.73),4.5,CLARET if i==index else GOLD)
 		"planet":
 			draw_circle(center,w*.5-1,INK,true,-1,true)
 			circle(center,w*.5-2,GOLD,1.5)
@@ -292,7 +293,7 @@ func _draw():
 			ticks(center,w*.5-8,80,Color(GOLD,.6))
 		"seal":
 			var r:=w*.5-2
-			draw_circle(center,r,ORANGE if lit else Color("#0c213b"),true,-1,true)
+			draw_circle(center,r,CLARET if lit else Color("#171519"),true,-1,true)
 			circle(center,r, LIGHT if lit else Color(GOLD,.79),1.1)
 			circle(center,r-4,Color(LIGHT,.47))
 		"corners":
@@ -307,7 +308,7 @@ func _draw():
 				line(d,d+vert*13,tone)
 				diamond(p,4,tone)
 		"gauge":
-			line(Vector2(0,h*.5),Vector2(w,h*.5),Color("#405467"),3.2)
+			line(Vector2(0,h*.5),Vector2(w,h*.5),Color("#36363b"),3.2)
 			line(Vector2(0,h*.5),Vector2(w*value,h*.5),tone,3.2)
 			for k in range(1,5): line(Vector2(w*k/5,h*.2),Vector2(w*k/5,h*.8),Color(INK,.6))
 			diamond(Vector2(w*value,h*.5),5,LIGHT)

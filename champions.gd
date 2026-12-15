@@ -12,59 +12,60 @@ const HINTS = [
 	"More damage and impact after 22 minutes",
 	"Protects carries and sustains teamfights"
 ]
+const COUNT=116
 const PICKS = [
 	[ # Top
-		"Cho'Gath|Dr. Mundo|Gnar|Gragas|K'Sante|Malphite|Maokai|Ornn|Poppy|Shen|Sion|Tahm Kench|Zac",
-		"Aatrox|Ambessa|Darius|Garen|Illaoi|Kled|Mordekaiser|Olaf|Pantheon|Renekton|Riven|Sett|Singed|Udyr|Urgot|Volibear|Warwick|Wukong|Zaahen",
-		"Camille|Fiora|Gwen|Irelia|Jax|Nasus|Trundle|Tryndamere|Yasuo|Yone|Yorick",
+		"Cho'Gath|Dr. Mundo|Gragas|Malphite|Maokai|Poppy|Shen|Sion|Zac",
+		"Aatrox|Darius|Garen|Mordekaiser|Olaf|Pantheon|Renekton|Riven|Shyvana|Singed|Udyr|Urgot|Volibear|Warwick|Wukong",
+		"Fiora|Irelia|Jax|Nasus|Trundle|Tryndamere|Yorick",
 		"Akali|Rengar",
-		"Aurora|Kennen|Rumble|Ryze|Swain",
-		"Jayce|Quinn|Teemo",
+		"Kennen|Rumble|Ryze|Swain",
+		"Jayce|Nidalee|Quinn|Teemo",
 		"Gangplank|Kayle|Vayne|Vladimir",
 		""
 	],
 	[ # Jungle
-		"Amumu|Gragas|Jarvan IV|Maokai|Nunu & Willump|Poppy|Rammus|Sejuani|Skarner|Zac",
-		"Briar|Diana|Hecarim|Kayn|Lee Sin|Olaf|Pantheon|Rek'Sai|Udyr|Vi|Viego|Volibear|Warwick|Wukong|Xin Zhao|Zaahen",
-		"Bel'Veth|Gwen|Jax|Master Yi|Shyvana|Trundle",
-		"Ekko|Elise|Evelynn|Kha'Zix|Naafiri|Nocturne|Qiyana|Rengar|Shaco|Talon|Zed",
-		"Brand|Fiddlesticks|Lillia|Taliyah|Zyra",
+		"Amumu|Cho'Gath|Dr. Mundo|Gragas|Jarvan IV|Maokai|Nautilus|Nunu|Poppy|Rammus|Sejuani|Skarner|Zac",
+		"Aatrox|Diana|Hecarim|Lee Sin|Olaf|Pantheon|Udyr|Vi|Volibear|Warwick|Wukong|Xin Zhao",
+		"Jax|Master Yi|Shyvana|Trundle",
+		"Elise|Evelynn|Kha'Zix|Nocturne|Rengar|Shaco|Talon|Zed",
+		"Brand|Fiddlesticks|Zyra",
 		"Nidalee",
-		"Graves|Karthus|Kindred",
-		"Ivern"
+		"Graves|Karthus",
+		""
 	],
 	[ # Mid
 		"Galio|Gragas|Malphite",
-		"Ambessa|Diana|Pantheon|Sylas",
-		"Irelia|Yasuo|Yone",
-		"Ahri|Akali|Ekko|Fizz|Kassadin|Katarina|LeBlanc|Locke|Naafiri|Qiyana|Talon|Zed",
-		"Anivia|Annie|Aurora|Azir|Brand|Cassiopeia|Heimerdinger|Hwei|Lissandra|Malzahar|Mel|Neeko|Orianna|Ryze|Swain|Syndra|Taliyah|Twisted Fate|Veigar|Vex|Viktor",
-		"Jayce|Lux|Varus|Vel'Koz|Xerath|Ziggs|Zoe",
-		"Akshan|Aurelion Sol|Corki|Lucian|Smolder|Tristana|Vladimir",
-		"Karma|Seraphine|Zilean"
+		"Diana|Pantheon",
+		"Irelia",
+		"Ahri|Akali|Fizz|Kassadin|Katarina|Kha'Zix|LeBlanc|Talon|Zed",
+		"Anivia|Annie|Brand|Cassiopeia|Heimerdinger|Karthus|Lissandra|Malzahar|Morgana|Orianna|Ryze|Swain|Syndra|Twisted Fate|Veigar|Viktor|Zyra",
+		"Jayce|Lux|Nidalee|Varus|Xerath|Ziggs",
+		"Corki|Ezreal|Lucian|Tristana|Vladimir",
+		"Karma|Zilean"
 	],
 	[ # ADC
 		"",
-		"Draven|Kalista|Lucian|Samira",
-		"Nilah|Yasuo",
+		"Draven|Graves|Lucian|Quinn",
+		"",
 		"",
 		"Swain|Veigar",
-		"Ashe|Caitlyn|Corki|Ezreal|Jhin|Miss Fortune|Varus|Ziggs",
-		"Aphelios|Jinx|Kai'Sa|Kog'Maw|Sivir|Smolder|Tristana|Twitch|Vayne|Xayah|Yunara|Zeri",
-		"Senna|Seraphine"
+		"Ashe|Caitlyn|Corki|Ezreal|Kennen|Miss Fortune|Urgot|Varus|Ziggs",
+		"Jinx|Kog'Maw|Sivir|Tristana|Twitch|Vayne",
+		""
 	],
 	[ # Support
-		"Alistar|Blitzcrank|Braum|Leona|Maokai|Nautilus|Poppy|Rakan|Rell|Shen|Tahm Kench|Taric|Thresh",
-		"Pantheon|Sett",
+		"Alistar|Blitzcrank|Leona|Maokai|Nautilus|Nunu|Poppy|Shen|Taric|Thresh",
+		"Pantheon",
 		"",
-		"Pyke|Shaco",
-		"Annie|Bard|Brand|Fiddlesticks|Galio|Hwei|Morgana|Neeko|Renata Glasc|Swain|Zyra",
-		"Ashe|Heimerdinger|Lux|Senna|Vel'Koz|Xerath",
+		"Shaco",
+		"Annie|Brand|Fiddlesticks|Galio|Morgana|Swain|Zyra",
+		"Ashe|Heimerdinger|Lux|Xerath",
 		"",
-		"Janna|Karma|Lulu|Milio|Nami|Seraphine|Sona|Soraka|Yuumi|Zilean"
+		"Janna|Karma|Lulu|Nami|Sona|Soraka|Zilean"
 	]
 ]
-const SIGNATURES = {"Faker":"Azir","Chovy":"Ahri","Bin":"Jax","Canyon":"Nidalee","Ruler":"Xayah","Caps":"Sylas","Keria":"Bard","Zeus":"Jayce","Gumayusi":"Varus","Oner":"Lee Sin","Viper":"Aphelios","Kiin":"K'Sante"}
+const SIGNATURES = {"Faker":"Zed","Chovy":"Ahri","Bin":"Jax","Canyon":"Nidalee","Ruler":"Vayne","Caps":"Orianna","Keria":"Thresh","Zeus":"Jayce","Gumayusi":"Varus","Oner":"Lee Sin","Viper":"Caitlyn","Kiin":"Renekton"}
 static var pools:Array=[]
 static var profiles:Array=[]
 

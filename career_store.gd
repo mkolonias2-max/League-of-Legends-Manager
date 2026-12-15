@@ -1,5 +1,6 @@
 extends RefCounted
 
+const SeasonThree=preload("res://season_three.gd")
 const Staff=preload("res://staff.gd")
 const Draft=preload("res://draft.gd")
 const SLOT_COUNT := 5
@@ -87,6 +88,8 @@ static func read_career(path:String) -> Dictionary:
 		for couple in matches:
 			if int(couple[0])==int(value.club): lead=0
 			elif int(couple[1])==int(value.club): lead=1
+		if value.draft.size()>Draft.COUNT: return {}
+		if not value.has("champion_pool") and not SeasonThree.repair(value.draft): return {}
 		if lead<0 or not Draft.new([],[],[],0,lead).replay(value.draft): return {}
 	if incomplete and not value.pending.is_empty(): return {}
 	for id in value.market+value.youth:
@@ -111,6 +114,8 @@ static func read_career(path:String) -> Dictionary:
 		if not pending.result.has_all(["winner","kills","gold","duration","players","timeline","plans"]):
 			return {}
 		if not pending.result.timeline is Array or pending.result.timeline.is_empty(): return {}
+	if not SeasonThree.migrate(value): return {}
+	value.champion_pool=3
 	return value
 
 # Resolve the backup independently for each slot. Never replace a good backup

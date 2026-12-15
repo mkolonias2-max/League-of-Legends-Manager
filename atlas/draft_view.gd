@@ -2,14 +2,13 @@ extends Control
 # The manager owns the clock. The match is simulated only after the draft.
 const S=preload("res://ui/skin.gd")
 const A=preload("res://atlas/ink.gd")
-const Crest=preload("res://ui/crest.gd")
 const Draft=preload("res://draft.gd")
 const C=preload("res://champions.gd")
 const Staff=preload("res://staff.gd")
 const CENTER=HORIZONTAL_ALIGNMENT_CENTER
 const PER_PAGE=12
 const SPEEDS=[1,2,4]
-const COLORS=[Color("#70f4e4"),Color("#ffa083")]
+const COLORS=[Color("#9db7b2"),Color("#cb8a7b")]
 var club
 var board:Draft
 var clubs:Array
@@ -99,9 +98,9 @@ func back():
 func ask_reset():
 	confirming=true
 	var shade=ColorRect.new()
-	shade.color=Color("#010710e8")
+	shade.color=Color("#040407e8")
 	S.pos(self,shade,0,0,1280,720)
-	var sheet=A.strip(shade,319,204,642,292,Color("#081831"))
+	var sheet=A.strip(shade,319,204,642,292,Color("#131315"))
 	A.mark(sheet,"corners",0,0,642,292)
 	A.words(sheet,"Reset draft?",24,20,590,60,30,A.LIGHT,S.title(1),CENTER)
 	A.words(sheet,"Discard all picks and bans and unlock your squad and tactics.",26,93,590,52,20,A.TEXT,S.BODY,CENTER)
@@ -145,7 +144,7 @@ func render():
 	root_layer=Control.new()
 	S.pos(self,root_layer,0,0,1280,720)
 	var r:=root_layer
-	A.strip(r,0,0,1280,720,Color("#030e26cc"))
+	A.strip(r,0,0,1280,720,Color("#090a0ccc"))
 	A.mark(r,"bloom",213,-191,852,841,Color(COLORS[maxi(0,board.side())],.105))
 	A.button(r,"Back to club",back,24,16,178,51,"arrow-left")
 	A.words(r,"Live draft",231,6,278,67,31,A.LIGHT,S.title(2))
@@ -165,12 +164,12 @@ func render():
 func team_panel(side:int):
 	var tint:Color=COLORS[side]
 	var x:=20 if side==0 else 905
-	var panel=A.strip(root_layer,x,94,355,538,Color("#05132bb8"))
+	var panel=A.strip(root_layer,x,94,355,538,Color("#0e0e12b8"))
 	var t:Dictionary=clubs[side]
 	var on:=board.side()==side
 	if on: A.mark(panel,"corners",0,0,355,538,tint)
 	S.fade(panel,2,2,351,80,Color(tint,.16 if on else .06),Color(tint,0))
-	Crest.place(panel,t.tag,12,10,57)
+	A.crest(panel,t.tag,12,10,57)
 	A.words(panel,t.name,78,6,260,35,22,tint)
 	var intel:bool=side==0 or Staff.effect(League.data,Staff.ANALYST)>0
 	var tactic:String=League.PLANS[board.plans[side]] if intel else "Plan hidden"
@@ -194,7 +193,7 @@ func team_panel(side:int):
 		var name_:String=board.bans[side][j] if j<board.bans[side].size() else "—"
 		var left:int=13+(j%3)*110+(55 if j>=3 else 0)
 		var y:=466+(j/3)*31
-		A.mark(panel,"flag",left,y,106,26,Color("#131f34"))
+		A.mark(panel,"flag",left,y,106,26,Color("#1a1618"))
 		A.words(panel,name_,left+6,y-2,94,30,16,A.TEXT if name_!="—" else A.MUTED,S.BOLD,CENTER)
 
 func broadcast():
@@ -215,8 +214,8 @@ func broadcast():
 	else:
 		A.mark(r,"mask",572,229,136,136,A.ROLE[role],role)
 		if board.is_ban():
-			A.mark(r,"flag",592,332,96,31,Color("#571936"))
-			A.cap(r,"Ban",592,332,96,31,Color("#ffb596"),CENTER,19)
+			A.mark(r,"flag",592,332,96,31,Color("#4e2026"))
+			A.cap(r,"Ban",592,332,96,31,Color("#d4ae92"),CENTER,19)
 	var title:="Ten picks locked" if done else selected
 	A.words(r,title,400,398,480,56,35,A.TEXT,S.BOLD,CENTER)
 	var caption:String="Press Start match to play." if done else League.ROLES[role]+"     /     "+C.style(role,selected)
@@ -251,7 +250,7 @@ func selection():
 	A.words(r,"%d   /   %d"%[offset/PER_PAGE+1,ceili(float(pool.size())/PER_PAGE)],516,436,250,42,19,A.TEXT,S.BOLD,CENTER)
 	A.disable(A.button(r,"Next",page.bind(1),769,436,113,44,"chevron-right"),offset+PER_PAGE>=pool.size())
 	var detail:String="Select a champion"
-	var hint:="The turquoise line marks the suggested choice."
+	var hint:="The line marks the suggested choice."
 	if selected!="":
 		detail=selected+"   /   "+C.style(role,selected)
 		hint=C.HINTS[C.style_id(role,selected)]

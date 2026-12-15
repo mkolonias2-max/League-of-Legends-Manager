@@ -1,6 +1,6 @@
 config_version=5
 [application]
-config/name="Rift Manager"
+config/name="League Manager"
 config/icon="res://ui/icon.svg"
 run/main_scene="res://Main.tscn"
 config/features=PackedStringArray("4.5","GL Compatibility")
