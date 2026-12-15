@@ -540,9 +540,8 @@ func overview():
 		A.words(b,p.name,19,119,160,29,24,TEXT,S.BOLD,CENTER)
 		var pick_info:="Awaiting pick" if pick=="" else "%s  ·  %s"%[pick,League.Champions.style(role,pick)]
 		A.words(b,pick_info,14,147,170,24,16,tint,S.BODY,CENTER)
-		A.cap(b,"%d OVR"%League.overall(p),23,172,73,28,LIGHT,CENTER,20)
-		A.strip(b,99,178,1,16,Color("#4d4641"))
-		A.cap(b,"%d POT"%int(p.potential),103,172,73,28,MUTED,CENTER,18)
+		A.cap(b,"%d OVR"%League.overall(p),19,169,160,25,LIGHT,CENTER,20)
+		A.words(b,League.potential_tag(p),7,193,184,22,16,BLUE,S.BODY,CENTER)
 	var report=A.blank(self,training_report,224,651,1028,55)
 	A.mark(report,"flag",0,0,1028,54,Color("#151418f9"))
 	S.picture(report,S.icon("chart-no-axes-combined"),23,15,23,23,GOLD)
@@ -615,14 +614,11 @@ func player_row(id:int,mode:String):
 	var open=A.blank(line,profile.bind(id),0,1,347,92)
 	A.mark(open,"mask",4,7,78,78,color,role)
 	var pick:String=picks[role] if mode=="Starter" and not picks.is_empty() else p.champion
-	A.words(open,p.name,99,9,175,38,23,TEXT)
-	A.words(open,League.ROLES[role]+"  /  "+("Awaiting pick" if pick=="" else pick),100,47,181,31,17,color,S.BODY)
-	S.picture(open,S.icon("chevron-right"),260,33,20,20,color)
-	for n in range(2):
-		var x:int=283+68*n
-		var amount:=League.overall(p) if n==0 else int(p.potential)
-		A.words(line,str(amount),x,9,64,43,32,LIGHT if n==0 else BLUE,S.NUMBER,CENTER)
-		A.cap(line,"OVR" if n==0 else "POT",x,50,64,26,MUTED,CENTER,16)
+	A.words(open,p.name,99,5,220,32,23,TEXT)
+	A.words(open,League.ROLES[role]+"  /  "+("Awaiting pick" if pick=="" else pick),100,36,219,24,17,color,S.BODY)
+	A.words(open,League.potential_tag(p),100,62,239,24,17,BLUE,S.BODY)
+	A.words(line,str(League.overall(p)),350,9,72,43,32,LIGHT,S.NUMBER,CENTER)
+	A.cap(line,"OVR",350,50,72,26,MUTED,CENTER,16)
 	A.strip(line,430,19,1,56,A.LINE)
 	if mode=="Training":
 		A.words(line,p.trainer,451,14,191,31,18,TEXT)
@@ -690,16 +686,15 @@ func market(academy:bool):
 		A.mark(ticket,"mask",81,9,86,86,color,role)
 		A.cap(ticket,"OVR",18,16,56,25,MUTED,CENTER,16)
 		A.words(ticket,str(League.overall(p)),14,34,64,46,33,LIGHT,S.NUMBER,CENTER)
-		A.cap(ticket,"POT",174,16,56,25,MUTED,CENTER,16)
-		A.words(ticket,str(int(p.potential)),170,34,64,46,33,BLUE,S.NUMBER,CENTER)
 		A.words(ticket,p.name,18,96,212,29,23,TEXT,S.BOLD,CENTER)
 		var origin:="Scout  ·  " if id in League.data.get("scouted",[]) else ""
 		A.cap(ticket,"%s%s   /   Age %d   /   %s"%[origin,League.ROLES[role],int(p.age),str(p.champion)],15,126,218,25,color,CENTER,16)
-		A.words(ticket,p.trainer,17,150,214,25,17,TEXT,S.BODY,CENTER)
-		A.words(ticket,"$%s / yr    ·    2 yrs"%format_number(int(p.salary)),15,176,218,28,17,MUTED,S.BODY,CENTER)
+		A.words(ticket,League.potential_tag(p),10,149,228,25,18,BLUE,S.BODY,CENTER)
+		A.words(ticket,p.trainer,17,174,214,23,17,TEXT,S.BODY,CENTER)
+		A.words(ticket,"$%s / yr    ·    2 yrs"%format_number(int(p.salary)),15,196,218,24,17,MUTED,S.BODY,CENTER)
 		var opening:bool=int(League.team().roster[role])<0
 		var label:="Sign   $"
-		var sign=A.button(line,label+format_number(League.signing_fee(p)),action.bind("sign",id),x+19,209,210,49,"plus",opening)
+		var sign=A.button(line,label+format_number(League.signing_fee(p)),action.bind("sign",id),x+19,224,210,39,"plus",opening)
 		A.disable(sign,League.busy())
 		displayed+=1
 	if not displayed: label_bar("No players available in this role.")
@@ -771,8 +766,9 @@ func profile(id:int):
 	A.mark(sheet,"corners",9,10,260,602,LIGHT)
 	A.cap(sheet,League.ROLES[role]+"    /    AGE %d"%int(p.age),20,418,238,32,color,CENTER,19)
 	A.words(sheet,p.name,19,450,239,50,32,TEXT,S.BOLD,CENTER)
-	A.cap(sheet,"%d OVR     /     %d POT"%[League.overall(p),int(p.potential)],19,502,238,42,LIGHT,CENTER,25)
-	A.words(sheet,p.trainer,15,548,246,39,19,TEXT,S.BODY,CENTER)
+	A.cap(sheet,"%d OVR"%League.overall(p),19,498,238,35,LIGHT,CENTER,25)
+	A.words(sheet,League.potential_tag(p),13,535,248,33,20,BLUE,S.BODY,CENTER)
+	A.words(sheet,p.trainer,15,570,246,34,19,TEXT,S.BODY,CENTER)
 	A.words(sheet,"Player profile",306,13,426,53,28,LIGHT,S.title(2))
 	if int(p.team)==int(League.data.club) or League.data.market.has(id) or League.data.youth.has(id):
 		A.button(sheet,"Edit nickname",edit_name.bind(id),768,20,191,47)
