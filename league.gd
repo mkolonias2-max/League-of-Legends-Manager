@@ -69,6 +69,8 @@ func load_game(slot:int=0) -> bool:
 		return false
 	data = record.career
 	var migrated:int=Handles.migrate(data)
+	for p in data.players:
+		if ensure_potential_tag(p): migrated+=1
 	rng.state = int(str(data.rng))
 	_activate(slot, record.recovered)
 	slot_previews[slot] = _preview(data, record.recovered, record.modified)
@@ -194,8 +196,32 @@ func add_player(n:String,role:int,base:int,age:int,club:int,prospect:bool)->int:
 		ratings[k]=clampi(base+rng.randi_range(-8,8),35,99)
 	var id:int=data.players.size()
 	var p:Dictionary={"id":id,"name":n,"role":role,"ratings":ratings,"age":age,"team":club,"potential":clampi(base+rng.randi_range(4,22),65,99),"trainer":TRAITS[rng.randi_range(0,2)],"salary":maxi(25000,base*base*45),"years":rng.randi_range(1,3),"prospect":prospect,"form":0,"training":SPECIAL[role][0],"champion":Champions.preferred(role,n),"stats":{"games":0,"kills":0,"deaths":0,"assists":0,"cs":0,"wards":0,"damage":0,"gold":0}}
+	ensure_potential_tag(p)
 	data.players.append(p)
 	return id
+
+# Scouting reports are fixed, imperfect estimates, not the training ceiling.
+# Use a separate deterministic hash, so reading or migrating a report never
+# advances the career RNG or changes a player's actual development limit.
+const POTENTIAL_TAGS=["No standout projection","Showing great potential","Exciting prospect","Has potential to be special"]
+
+func ensure_potential_tag(p:Dictionary)->bool:
+	var existing=int(p.get("potential_tag",-1))
+	if existing>=0 and existing<POTENTIAL_TAGS.size(): return false
+	var signature:="%s:%s:%s:%s:potential-report-v1"%[str(int(p.id)),str(p.name),str(int(p.potential)),str(p.ratings)]
+	var roll:int=signature.sha256_text().substr(0,8).hex_to_int()%100
+	var error:int=0
+	if roll>=95: error=5
+	elif roll>=90: error=-5
+	elif roll>=80: error=3
+	elif roll>=70: error=-3
+	var estimate:=clampi(int(p.potential)+error,0,100)
+	p.potential_tag=3 if estimate>=91 else (2 if estimate>=86 else (1 if estimate>=80 else 0))
+	return true
+
+func potential_tag(p:Dictionary)->String:
+	ensure_potential_tag(p)
+	return POTENTIAL_TAGS[int(p.potential_tag)]
 
 func new_handle()->String:
 	return Handles.generate(data.players.size(),Handles.taken(data.players),int(data.club)+1)
