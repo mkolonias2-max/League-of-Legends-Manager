@@ -57,19 +57,16 @@ namespace LeagueManager
             var icon = AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/LeagueIcon.png");
             if (icon == null) throw new BuildFailedException("Missing League Manager icon.");
             PlayerSettings.SetIconsForTargetGroup(BuildTargetGroup.Unknown, new[] { icon });
-            // Keep the material used by the procedural figures in the player build.
-            const string ink = "Assets/Resources/LeagueMaterial.mat";
-            if (!AssetDatabase.LoadAssetAtPath<Material>(ink))
-            {
-                var shader = Shader.Find("Standard");
-                if (!shader) throw new BuildFailedException("Built-in Standard shader unavailable.");
-                var mat = new Material(shader);
-                mat.EnableKeyword("_EMISSION");
-                AssetDatabase.CreateAsset(mat,ink);
-            }
+            const string typeface = "Assets/Resources/LeagueType.ttf";
+            File.Copy(Path.GetFullPath(Path.Combine(root,"..","..","ui","BarlowCondensed-SemiBold.ttf")),
+                      Path.Combine(root,typeface),true);
+            AssetDatabase.ImportAsset(typeface,ImportAssetOptions.ForceSynchronousImport | ImportAssetOptions.ForceUpdate);
+            if (!AssetDatabase.LoadAssetAtPath<Font>(typeface))
+                throw new BuildFailedException("Missing match typeface.");
+            Preview.CheckStage();
             PlayerSettings.companyName = "League Manager";
-            PlayerSettings.bundleVersion = "0.7.0";
-            PlayerSettings.Android.bundleVersionCode = 7;
+            PlayerSettings.bundleVersion = "0.8.0";
+            PlayerSettings.Android.bundleVersionCode = 8;
             PlayerSettings.SetApplicationIdentifier(NamedBuildTarget.Android, "com.mkolonias.leaguemanager.matches");
             PlayerSettings.SetScriptingBackend(NamedBuildTarget.Android, ScriptingImplementation.IL2CPP);
             PlayerSettings.Android.targetArchitectures = AndroidArchitecture.ARM64;

@@ -2,6 +2,14 @@
 
 The standard build uses the existing viewer. The combined build launches a full-screen Unity player for watched matches after the draft. It uses a separate Android package so it can coexist with the standard app. Use Saves → Export on the existing installation and Import in an empty slot of the new one. Keep the original until the transferred career has been checked.
 
+## Spectator controls in 0.8
+
+Tap Director for the wide view. Drag across the field to orbit and pinch to zoom. Players opens both lineups. Tap a player to follow that fighter or tap Close-up to start with your mid laner. Unfollow restores the director. Hide HUD clears the display until you tap again.
+
+Tap the time bar to jump within a minute. Short gold marks indicate objective fights. During a clash, open Ability log and tap an impact to replay it from the windup. Pause to switch the glow effect off or return to the classic viewer. The normal speed is 5.3 seconds per map minute with a brief slowdown at the deciding hit. Mute silences the ambient score and hit sounds.
+
+The 19 original sculpts are packed in five compressed mesh resources. Run `python3 integration/art/forge.py` from the repository root to regenerate them. No downloaded character art or network access is required. The editor pre-export imports the bundled Barlow Condensed typeface and checks every impact and replay reset in the sample. This checks animation and state in the editor. Device testing is still needed for shader appearance, performance, audio balance and touch comfort.
+
 ## What runs where
 
 Godot keeps the management screens, five save slots, drafts, simulation, instant results and career history. The Unity player reads the game's recorded fixture and stages its fights in 3D. It does not choose winners. The ten original role figures and two guardians depict the recorded events. Their positions and combat animation are illustrative.

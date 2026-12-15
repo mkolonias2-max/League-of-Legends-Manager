@@ -1,132 +1,115 @@
+using System.Collections.Generic;
 using UnityEngine;
+using static UnityEngine.Mathf;
 
 namespace LeagueManager
 {
-    // Segmented, original heraldic figures. All motion is a pure function of
-    // the playback clock so a scrub or a second viewing gives the same pose.
-    public sealed partial class ReplayStage
+    // Local joint poses are evaluated from match time. Slow motion, scrubbing and
+    // reverse seeks always reach the same silhouette and the same contact point.
+    internal sealed class Figure
     {
-        readonly Transform[] bodies=new Transform[10];
-        readonly Transform[,] limbs=new Transform[10,2];
-        readonly Transform[] wings=new Transform[2];
-        readonly Transform[] coils=new Transform[8];
-        readonly float[] powers=new float[10];
-        Transform wyrm, leviathan;
-        Transform Gem(Transform root,Vector3 at,Vector3 scale,Color color,float tilt=0)
-        {
-            var t=Shape(root,PrimitiveType.Cube,at,scale,color);
-            t.localRotation=Quaternion.Euler(0,45,tilt);
-            return t;
-        }
+        public readonly Transform root;
+        readonly Dictionary<string,Transform> joints=new Dictionary<string,Transform>();
+        readonly Transform[] arms=new Transform[2], forearms=new Transform[2],
+                             legs=new Transform[4], feet=new Transform[2], wings=new Transform[2];
+        readonly Transform[] tail=new Transform[7], tendrils=new Transform[24];
+        readonly Transform hips, chest, head, cape, sigil, body, neck, jaw;
+        readonly bool beast, drake;
+        readonly int slot;
+        readonly float build;
+        public Vector3 Target => beast ? head.position : chest.position;
+        public Vector3 Source => drake ? jaw.TransformPoint(0,.01f,.85f) :
+            beast ? head.TransformPoint(0,0,.98f) : forearms[1].TransformPoint(0,-.303f,.084f);
+        public Vector3 Crown => head.position+Vector3.up*(slot%5==2 ? .96f:.81f);
 
-        void BuildFigure(int id)
+        public Figure(WorldArt art,Transform parent,string model,int index,Color team,Color element)
         {
-            var root=pieces[id]=Group(transform,"Player "+id);
-            int role=id%5;
-            Color team=Side(id/5), metal=C(0xb69b77), dark=C(0x252635);
-            var body=bodies[id]=Group(root,"Mantle");
-            body.localPosition=V(0,.82f,0);
-            float width=role==0 ? .86f:role==4 ? .54f:.64f;
-            Shape(root,PrimitiveType.Cylinder,V(0,.085f,0),V(.92f,.066f,.92f),team);
-            Shape(root,PrimitiveType.Cylinder,V(0,.15f,0),V(.81f,.05f,.81f),dark);
-            Gem(body,V(0,-.04f,0),V(width*.72f,.66f,width*.72f),dark);
-            Gem(body,V(0,.27f,0),V(width*.69f,.2f,width*.69f),team);
-            Shape(body,PrimitiveType.Sphere,V(0,.54f,0),V(.47f,.54f,.47f),metal);
-            Shape(body,PrimitiveType.Cube,V(0,.53f,.18f),V(.4f,.13f,.095f),dark);
-            Shape(body,PrimitiveType.Cube,V(0,.54f,.24f),V(.24f,.05f,.02f),team);
-            for(int j=0;j<2;j++)
+            root=art.Place(model,parent,Vector3.zero,team,element,joints);
+            slot=index;
+            beast=slot==10;
+            drake=model=="dragon";
+            head=joints["head"];
+            if (beast)
             {
-                float side=j==0?-1:1;
-                Gem(body,V(side*width*.55f,.18f,0),Vector3.one*(role==0 ? .42f:.27f),metal,20*side);
-                var leg=limbs[id,j]=Group(root,"Greave");
-                leg.localPosition=V(side*.16f,.61f,0);
-                Shape(leg,PrimitiveType.Cube,V(0,-.21f,.015f),V(.21f,.42f,.26f),dark);
-                Shape(body,PrimitiveType.Capsule,V(side*width*.55f,-.085f,.12f),V(.18f,.24f,.19f),team);
-                if(role==1 || role==4)
-                    Gem(body,V(side*.24f,role==1 ? .8f:.53f,-.08f),V(.13f,role==1 ? .45f:.32f,.11f),team,-side*24);
-            }
-            if(role==2) Gem(body,V(0,1.04f,0),Vector3.one*.27f,team,45);
-            if(role==3) Shape(body,PrimitiveType.Cube,V(0,.86f,-.09f),V(.13f,.28f,.42f),team);
-            if(role==4) Shape(body,PrimitiveType.Cylinder,V(0,.92f,0),V(.46f,.028f,.46f),metal);
-        }
-
-        void Guardians()
-        {
-            var root=pieces[10]=Group(transform,"River guardians");
-            wyrm=Group(root,"Cinder drake");
-            leviathan=Group(root,"Abyss guardian");
-            var bronze=C(0xc78643);
-            var scales=C(0x6d2d2c);
-            var violet=C(0x584785);
-            Shape(wyrm,PrimitiveType.Sphere,V(0,1.18f,0),V(1.35f,1.58f,1.98f),scales);
-            Shape(wyrm,PrimitiveType.Capsule,V(0,1.5f,-.56f),V(.75f,.63f,.78f),bronze).localRotation=Quaternion.Euler(-28,0,0);
-            Gem(wyrm,V(0,1.96f,-.88f),V(.78f,.61f,.75f),scales);
-            Shape(wyrm,PrimitiveType.Cube,V(0,1.82f,-1.34f),V(.53f,.35f,.48f),bronze);
-            for(int j=0;j<2;j++)
-            {
-                float side=j==0?-1:1;
-                Gem(wyrm,V(.29f*side,2.4f,-.74f),V(.16f,.72f,.17f),bronze,-side*27);
-                Gem(wyrm,V(.23f*side,2.03f,-1.22f),Vector3.one*.14f,C(0xffed81));
-                var wing=wings[j]=Group(wyrm,"Wing");
-                wing.localPosition=V(.45f*side,1.46f,.19f);
-                for(int n=0;n<5;n++)
+                body=joints["body"];
+                if (drake)
                 {
-                    float length=1.97f-.21f*n;
-                    var fan=Shape(wing,PrimitiveType.Cube,V(length*.5f*side,0,n*.29f-.3f),
-                        V(length,.1f,.32f),n==0?bronze:scales);
-                    fan.localRotation=Quaternion.Euler(-8,n*side*3,0);
+                    neck=joints["neck"]; jaw=joints["jaw"];
+                    for(int i=0;i<2;i++) wings[i]=joints["wing"+i];
+                    for(int i=0;i<4;i++) legs[i]=joints["leg"+i];
+                    for(int i=0;i<7;i++) tail[i]=joints["tail"+i];
+                }
+                else for(int i=0;i<24;i++) tendrils[i]=joints["arm"+i/3+"_"+i%3];
+                return;
+            }
+            build=index%5==0?1.12f:index%5==3 ? .94f:index%5==4 ? .96f:1;
+            hips=joints["hips"]; chest=joints["chest"]; cape=joints["cape"]; sigil=joints["sigil"];
+            for(int i=0;i<2;i++) {
+                arms[i]=joints["arm"+i]; forearms[i]=joints["hand"+i];
+                legs[i]=joints["thigh"+i]; feet[i]=joints["shin"+i];
+            }
+        }
+
+        public void Act(Vector3 spot,Vector3 toward,float t,float run,float windup,float strike,
+                        float hurt,float fall,float size)
+        {
+            var facing=toward-spot; facing.y=0;
+            if(facing.sqrMagnitude<.0001f) facing=Vector3.forward;
+            float wave=Sin(t*2.83f+slot*1.72f);
+            float gait=Sin(t*8.9f+slot)*run;
+            float step=Abs(gait);
+            float death=SmoothStep(0,1,fall);
+            root.localPosition=spot+Vector3.up*(.08f*step-.06f*windup+.089f*strike+.205f*death);
+            root.localScale=Vector3.one*(build*size);
+            root.localRotation=Quaternion.LookRotation(facing)*Quaternion.Euler(-87*death,0,9*death);
+            hips.localRotation=Quaternion.Euler(8*run+4*windup,9*gait,3*gait);
+            chest.localRotation=Quaternion.Euler(4+wave*2.83f-14*windup+27*strike-26*hurt,
+                                            -12+32*windup-28*strike-14*gait,7*hurt-5*strike);
+            head.localRotation=Quaternion.Euler(-3*wave+6*strike-12*hurt-14*run,12-28*windup+19*strike+7*gait,4*wave);
+            cape.localRotation=Quaternion.Euler(10+5*Sin(t*3.71f+slot)+27*run+23*strike,9*wave,5*gait);
+            sigil.localRotation=Quaternion.Euler(0,0,21*Sin(t*.97f+slot)+strike*37);
+            for (int i=0;i<2;i++)
+            {
+                float side=i==0?-1:1, swing=side*gait;
+                legs[i].localRotation=Quaternion.Euler(-13-35*swing+side*(11+windup*19+strike*16)+18*death,side*11,side*6);
+                feet[i].localRotation=Quaternion.Euler(16+Max(0,-swing)*37+windup*16+death*14,0,0);
+                float forward=i==1 ? -109*strike+31*windup : -37*strike-47*windup;
+                arms[i].localRotation=Quaternion.Euler(5+35*swing+forward+3*wave-22*hurt,side*(12+13*windup),
+                                                     side*(11+19*windup+14*hurt+27*death));
+                forearms[i].localRotation=Quaternion.Euler(-25-25*run-56*windup-8*wave+23*strike,0,0);
+            }
+        }
+
+        public void Roar(Vector3 spot,float yaw,float t,float charge,float snap,float pain,float fall,float size)
+        {
+            float pulse=Sin(t*2.61f), f=SmoothStep(0,1,fall);
+            root.localPosition=spot-Vector3.up*f*(drake ? .79f:2.68f);
+            root.localRotation=Quaternion.Euler(0,yaw,0);
+            root.localScale=Vector3.one*size;
+            body.localRotation=Quaternion.Euler(3*pulse-5*charge+8*snap-10*pain+19*f,4*Sin(t*1.81f),4*pain+21*f);
+            head.localRotation=Quaternion.Euler(5-8*charge+13*snap+3*pulse,9*Sin(t*1.38f),-5*Cos(t*2.27f));
+            if(drake)
+            {
+                neck.localRotation=Quaternion.Euler(7*pulse-16*charge+17*snap+28*f,6*Sin(t*1.28f),0);
+                jaw.localRotation=Quaternion.Euler(9+7*pulse+37*charge+29*snap+11*pain,0,0);
+                for(int i=0;i<2;i++)
+                {
+                    float sign=i==0?-1:1;
+                    wings[i].localRotation=Quaternion.Euler(6*Cos(t*3.7f),sign*(12+5*pulse+26*f),
+                          sign*(15*Sin(t*3.78f)+8*charge-23*snap-42*f));
+                }
+                for(int i=0;i<4;i++) legs[i].localRotation=Quaternion.Euler(-3*pulse+2*Sin(t*3+i)-13*snap,0,0);
+                for(int i=0;i<7;i++) tail[i].localRotation=Quaternion.Euler(4*Sin(2*t-i*.4f),9*Sin(2.51f*t-i*.56f),0);
+            }
+            else
+            {
+                for(int i=0;i<24;i++)
+                {
+                    float a=2.98f*t+1.411f*(i/3)-.74f*(i%3), reach=i%3==0?1:1.41f;
+                    tendrils[i].localRotation=Quaternion.Euler((11*Sin(a)-10*snap+5*charge)*reach,8*Cos(a),
+                        (13*Cos(a*.81f)+7*pain)*reach);
                 }
             }
-            for(int n=0;n<6;n++)
-                Shape(wyrm,PrimitiveType.Sphere,V(.3f*Mathf.Sin(n*.95f),.86f-.09f*n,.83f+.35f*n),
-                    Vector3.one*(.72f-n*.095f),n%2==0?scales:bronze);
-            Shape(leviathan,PrimitiveType.Sphere,V(0,1.05f,0),V(1.56f,2.32f,1.56f),violet);
-            Gem(leviathan,V(0,1.8f,-.57f),V(.86f,.86f,.47f),C(0x28213f),45);
-            Gem(leviathan,V(0,1.8f,-.94f),V(.27f,.46f,.27f),C(0xead8ff));
-            for(int n=0;n<coils.Length;n++)
-            {
-                var joint=coils[n]=Group(leviathan,"Tendril");
-                joint.localPosition=Quaternion.Euler(0,n*45,0)*V(0,.28f,.54f);
-                for(int k=0;k<5;k++)
-                    Shape(joint,PrimitiveType.Sphere,V(0,.1f*k*k,.37f*k-.03f*k*k),Vector3.one*(.54f-k*.06f),
-                        k==4?C(0xc98bff):violet);
-            }
-        }
-
-        void Pose(Snapshot f,float clock,float progress)
-        {
-            System.Array.Clear(powers,0,powers.Length);
-            if(f.IsFight) foreach(var cast in f.casts)
-            {
-                float t=(clock-cast.hit)/cast.duration;
-                if(cast.src<10 && t>=-1 && t<=.22f)
-                    powers[cast.src]=Mathf.Sin((t+1)*Mathf.PI/1.22f);
-            }
-            for(int i=0;i<10;i++)
-            {
-                float cycle=(f.time/60f+progress)*Mathf.PI*4+i;
-                float side=i<5?1:-1;
-                var t=pieces[i];
-                float yaw=f.IsFight?side*90 : (side>0?45:-135);
-                t.localRotation=Quaternion.Euler(0,yaw,0);
-                float stride=f.IsFight?0:Mathf.Sin(cycle)*21;
-                for(int n=0;n<2;n++) limbs[i,n].localRotation=Quaternion.Euler(n==0?stride:-stride,0,0);
-                bodies[i].localPosition=V(0,.82f+.038f*Mathf.Cos(cycle*2)+.18f*powers[i],.24f*powers[i]);
-                bodies[i].localRotation=Quaternion.Euler(14*powers[i],0,0);
-            }
-            if(!f.IsObjective) return;
-            bool dragon=f.encounter=="dragon";
-            wyrm.gameObject.SetActive(dragon);
-            leviathan.gameObject.SetActive(!dragon);
-            if(dragon)
-            {
-                wyrm.localPosition=V(0,.09f*Mathf.Sin(clock*4),0);
-                wyrm.localRotation=Quaternion.Euler(3*Mathf.Cos(clock*4),16*Mathf.Sin(clock*1.6f),0);
-                for(int i=0;i<2;i++)
-                    wings[i].localRotation=Quaternion.Euler(0,0,(i==0?-1:1)*(17+29*Mathf.Cos(clock*4)));
-            }
-            else for(int i=0;i<coils.Length;i++)
-                coils[i].localRotation=Quaternion.Euler(13*Mathf.Sin(clock*3+i),45*i,9*Mathf.Sin(clock*2+i));
         }
     }
 }

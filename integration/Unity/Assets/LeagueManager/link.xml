@@ -1,12 +1,12 @@
 <linker>
   <assembly fullname="UnityEngine.CoreModule">
+    <type fullname="UnityEngine.SkinnedMeshRenderer" preserve="all"/>
+    <type fullname="UnityEngine.Camera" preserve="all"/>
     <type fullname="UnityEngine.MeshFilter" preserve="all"/>
     <type fullname="UnityEngine.MeshRenderer" preserve="all"/>
   </assembly>
-  <assembly fullname="UnityEngine.PhysicsModule">
-    <type fullname="UnityEngine.CapsuleCollider" preserve="all"/>
-    <type fullname="UnityEngine.BoxCollider" preserve="all"/>
-    <type fullname="UnityEngine.SphereCollider" preserve="all"/>
-    <type fullname="UnityEngine.MeshCollider" preserve="all"/>
+  <assembly fullname="UnityEngine.AudioModule">
+    <type fullname="UnityEngine.AudioSource" preserve="all"/>
+    <type fullname="UnityEngine.AudioListener" preserve="all"/>
   </assembly>
 </linker>

@@ -1,249 +1,425 @@
 using System;
 using UnityEngine;
+using static UnityEngine.Mathf;
 
 namespace LeagueManager
 {
-    // Full-screen spectator. Only accepts a completed read-only timeline.
+    // MatchPacket is read-only. Only the manager can commit a career result.
     public sealed class MatchViewer : MonoBehaviour
     {
         public event Action Closed;
-        const float MinuteSeconds = 3.45f;
-        readonly float[] rates = { .5f, 1, 2, 4 };
+        const float MinuteSeconds=5.3f;
+        readonly float[] rates={.5f,1,2,4};
+        readonly string[] captions={"0.5x","1x","2x","4x"};
+        readonly Rect[] tags=new Rect[10];
         MatchPacket match;
+        Snapshot result;
         ReplayStage stage;
-        int index, rate = 1;
+        Soundscape sound;
+        int index,rate=1,logPage;
         float clock;
-        bool paused, ended;
-        bool logOpen;
-        int logPage;
+        bool paused,ended,logOpen,lineups,hidden,dragging,orbitGesture;
         string status;
-        GUIStyle text, bold, button;
-        Snapshot Frame => match.frames[index];
-        float Duration => Frame.IsFight ? Frame.seconds : MinuteSeconds;
-        int Last => match.frames.Length - 1;
-
+        GUIStyle label;
+        Font font;
+        Snapshot Frame=>match.frames[index];
+        Snapshot Previous=>match.frames[Max(0,index-1)];
+        float Duration=>Frame.IsFight?Frame.seconds:MinuteSeconds;
+        int Last=>match.frames.Length-1;
+        float Decisive=>Frame.casts[Frame.casts.Length-1].hit;
+        float w,h,k,ox,oy;
+        readonly Color ink=new Color(.025f,.039f,.069f,.94f), silver=new Color(.69f,.754f,.806f),
+            ivory=new Color(.968f,.943f,.872f), gold=new Color(.934f,.762f,.476f),
+            edge=new Color(.41f,.531f,.618f,.34f);
 #if UNITY_ANDROID && !UNITY_EDITOR
         readonly AndroidReplay owner = new AndroidReplay();
 #endif
 
         void Start()
         {
+            Application.targetFrameRate=60;
+            Screen.sleepTimeout=SleepTimeout.NeverSleep;
+            QualitySettings.antiAliasing=2;
 #if UNITY_ANDROID && !UNITY_EDITOR
-            Application.targetFrameRate = 60;
-            Screen.sleepTimeout = SleepTimeout.NeverSleep;
             owner.Open(this);
 #else
-            if (match == null) LoadMatch(Resources.Load<TextAsset>("Fixture").text);
+            if(match==null)LoadMatch(Resources.Load<TextAsset>("Fixture").text);
 #endif
         }
 
-        // Shared entry for Android and the editor preview. An invalid replacement is rejected
-        // before any active replay is cleared. No career filename crosses this boundary.
         public void LoadMatch(string json)
         {
-            var next = MatchPacket.Parse(json);
-            if (stage == null) stage = gameObject.AddComponent<ReplayStage>();
-            match = next;
-            paused = false;
+            var next=MatchPacket.Parse(json);
+            if(stage!=null)
+            {
+                stage.gameObject.SetActive(false);Destroy(stage.gameObject);
+            }
+            stage=WorldArt.Node("Broadcast studio",transform).gameObject.AddComponent<ReplayStage>();
+            stage.Prepare(next);
+            stage.Bloom=PlayerPrefs.GetInt("lm.bloom",1)!=0;
+            if(sound==null){sound=gameObject.AddComponent<Soundscape>();sound.Prepare();}
+            match=next;result=match.frames[Last].AsResult();
+            paused=lineups=hidden=false;
             Seek(0);
         }
 
-        void Seek(int next)
+        void Seek(int next,float at=0)
         {
-            logOpen = false;
-            index = Mathf.Clamp(next, 0, Last);
-            clock = 0;
-            ended = false;
+            ended=logOpen=false;
+            index=Clamp(next,0,Last);clock=Clamp(at,0,Duration);
+            sound.Silence();
             RenderFrame();
         }
-
         void RenderFrame()
         {
-            var f = Frame;
-            stage.Draw(f, match.frames[Mathf.Max(0,index-1)], clock, Mathf.Clamp01(clock / Duration));
-            status = f.headline;
-            if (!f.IsFight) return;
-            status = f.encounter == "fight" ? "Teamfight" : "Contest for " + f.encounter;
-            foreach (var c in f.casts)
+            if(ended){stage.Draw(result,result,0,1);return;}
+            var f=Frame;
+            stage.Draw(f,Previous,clock,Clamp01(clock/Duration));
+            status=f.headline;
+            if(!f.IsFight)return;
+            status=f.IsObjective?"Contest for "+f.encounter:"Teamfight";
+            foreach(var c in f.casts)
             {
-                if (c.hit - c.duration > clock) continue;
-                string actor = c.src == 10 ? f.encounter : f.players[c.src].name;
-                string target = c.dst == 10 ? f.encounter : f.players[c.dst].name;
-                status = actor + "    /    " + c.title + "    →    " + target;
+                if(c.hit-c.duration>clock)continue;
+                string actor=c.src==10?f.encounter:f.players[c.src].name;
+                string victim=c.dst==10?f.encounter:f.players[c.dst].name;
+                status=actor+"     /     "+c.title+"     /     "+victim;
             }
-            if (clock >= f.casts[f.casts.Length-1].hit + .15f)
-                status = match.teams[f.securedBy] + (f.IsObjective ? " secured " + f.encounter : " won the fight");
+            if(clock>=Decisive+.11f)
+                status=match.teams[f.securedBy]+(f.IsObjective?" secured "+f.encounter:" won the fight");
         }
-
+        void Finish()
+        {
+            index=Last;clock=Duration;ended=true;hidden=logOpen=paused=false;
+            sound.Silence();sound.Result();
+            RenderFrame();
+            status=match.teams[match.winner]+"   /   Victory";
+        }
+        void NextClash()
+        {
+            for(int i=index+1;i<=Last;i++)if(match.frames[i].IsFight){Seek(i);return;}
+            Finish();
+        }
+        void LastClash()
+        {
+            for(int i=ended?index:index-1;i>=0;i--)
+                if(match.frames[i].IsFight){Seek(i);paused=false;return;}
+            Seek(0);
+        }
         void Update()
         {
+            if(match==null)return;
+            if(Input.GetKeyDown(KeyCode.Escape))
+            {
+                if(hidden)hidden=false;
+                else if(logOpen)logOpen=false;
+                else if(lineups)lineups=false;
+                else if(ended)Closed?.Invoke();
 #if UNITY_ANDROID && !UNITY_EDITOR
-            if (Input.GetKeyDown(KeyCode.Escape)) {
-                if (logOpen) logOpen = false;
                 else owner.Cancel();
+#endif
                 return;
             }
-#endif
-            if (paused || ended || logOpen || match == null) return;
-            clock += Time.unscaledDeltaTime * rates[rate];
-            while (clock >= Duration)
+            if(logOpen)return;
+            bool moved=HandleCamera();
+            if(paused||ended){if(moved)RenderFrame();return;}
+            float before=clock;
+            float dt=Min(.12f,Time.unscaledDeltaTime);
+            float scale=rates[rate];
+            if(Frame.IsFight && scale<=1 && clock>Decisive-.323f && clock<Decisive+.483f)scale*=.559f;
+            clock+=dt*scale;
+            sound.Tick(Frame,before,clock);
+            if(clock>=Duration)
             {
-                if (index == Last)
-                {
-                    Finish();
-                    return;
-                }
-                clock -= Duration;
-                index++;
+                if(index==Last){Finish();return;}
+                clock-=Duration;index++;
             }
             RenderFrame();
         }
 
-        void Finish()
+        bool HandleCamera()
         {
-            index = Last;
-            clock = Duration;
-            ended = true;
-            // A final fight may share the timestamp of the winning push.
-            // Finish on the board, even if the last clip was a contest.
-            var result = Frame.AsResult();
-            stage.Draw(result, result, 0, 1);
-            status = match.teams[match.winner] + "    /    Victory";
-        }
-
-        void NextClash()
-        {
-            for (int i = index + 1; i <= Last; i++)
-                if (match.frames[i].IsFight) { Seek(i); return; }
-            Finish();
-        }
-
-        void FightLog(Snapshot f)
-        {
-            Panel(new Rect(246,74,788,560));
-            int seen = 0;
-            while (seen < f.casts.Length && f.casts[seen].hit <= clock) seen++;
-            int pages = Mathf.Max(1,(seen+7)/8);
-            logPage = Mathf.Clamp(logPage,0,pages-1);
-            GUI.Label(new Rect(256,86,766,43),$"Ability log    /    {logPage+1} of {pages}",bold);
-            if (seen==0) GUI.Label(new Rect(265,220,750,50),"No abilities have landed yet.",text);
-            for (int j=0; j<8; j++)
+            if(Input.touchCount>=2)
             {
-                int i = seen - 1 - logPage*8 - j;
-                if (i<0) break;
+                orbitGesture=true;
+                var a=Input.GetTouch(0);var b=Input.GetTouch(1);
+                float zoom=((a.position-a.deltaPosition)-(b.position-b.deltaPosition)).magnitude/
+                    Max(1,(a.position-b.position).magnitude);
+                dragging=false;
+                if(zoom>.55f && zoom<1.6f)stage.Orbit(0,0,zoom);
+                return true;
+            }
+            if(Input.touchCount==1)
+            {
+                var finger=Input.GetTouch(0);
+                if(finger.phase==TouchPhase.Began) orbitGesture=false;
+                if(finger.phase==TouchPhase.Began)dragging=hidden ||
+                    (finger.position.y>Screen.height*.217f && finger.position.y<Screen.height*.748f);
+                if(dragging && finger.phase==TouchPhase.Moved)
+                {
+                    orbitGesture=true;
+                    stage.Orbit(-finger.deltaPosition.x*172/Screen.width,finger.deltaPosition.y*91/Screen.height,1);
+                    return true;
+                }
+                return false;
+            }
+#if UNITY_EDITOR
+            float wheel=Input.mouseScrollDelta.y;
+            if(Input.GetMouseButton(1)||Abs(wheel)>.01f)
+            {
+                stage.Orbit(-Input.GetAxis("Mouse X")*4,Input.GetAxis("Mouse Y")*3,Pow(.883f,wheel));return true;
+            }
+#endif
+            return false;
+        }
+
+        void Fill(Rect area,Color color)
+        {
+            if(Event.current.type!=EventType.Repaint || area.width<=0 || area.height<=0)return;
+            var saved=GUI.color;GUI.color=color;
+            GUI.DrawTexture(area,Texture2D.whiteTexture);GUI.color=saved;
+        }
+        void Type(Rect area,string value,int size,Color color,TextAnchor anchor=TextAnchor.MiddleCenter)
+        {
+            if(Event.current.type!=EventType.Repaint)return;
+            label.alignment=anchor;label.fontSize=size;label.normal.textColor=color;
+            GUI.Label(area,value,label);
+        }
+        bool Key(Rect r,string value,bool accent=false,bool active=true)
+        {
+            var c=accent?gold:ivory;
+            Fill(r,accent?new Color(.179f,.135f,.093f,.956f):new Color(.063f,.09f,.129f,.966f));
+            Fill(new Rect(r.x,r.y,r.width,1.53f),accent?gold:edge);
+            Type(r,value,21,active?c:silver);
+            return active && GUI.Button(r,GUIContent.none,GUIStyle.none);
+        }
+        Vector2 Project(Vector3 point)=>new Vector2((point.x-ox)/k,(Screen.height-point.y-oy)/k);
+
+        void Floating(Snapshot f)
+        {
+            if(!f.IsFight || ended || Event.current.type!=EventType.Repaint)return;
+            int n=0;
+            for(int i=0;i<10;i++)
+            {
+                var screen=stage.LabelAt(i);
+                if(screen.z<.1f || stage.Health(i)==0)continue;
+                var p=Project(screen);
+                if(p.x<12||p.x>w-12||p.y<59||p.y>h-110)continue;
+                float width=98;
+                var r=new Rect(Clamp(p.x-width*.5f,5,w-width-5),p.y-27,width,26);
+                for(int pass=0;pass<4;pass++)
+                {
+                    bool ok=true;
+                    for(int j=0;j<n;j++)
+                        if(r.Overlaps(tags[j])){r.y=tags[j].y-28;ok=false;break;}
+                    if(ok)break;
+                }
+                if(r.y<70 || (r.y<121&&Abs(r.center.x-w*.5f)<186))continue;
+                tags[n++]=r;Fill(r,new Color(.009f,.023f,.048f,.825f));
+                Type(new Rect(r.x,r.y-1,width,22),f.players[i].champion,16,ivory);
+                Fill(new Rect(r.x+3,r.y+21,(width-6)*stage.Fraction(i),3.49f),ReplayStage.Side(i/5));
+            }
+            for(int i=0;i<f.casts.Length;i++)
+            {
+                var c=f.casts[i]; float age=clock-c.hit;
+                if(age<0||age>.894f||c.amount==0)continue;
+                var p=Project(stage.HitAt(c.dst));
+                var rect=new Rect(p.x-49+(i%3-1)*32,p.y-27-82*age,98,36);
+                int fontSize=c.ko?32:25;
+                var tone=c.amount<0?Elemental.Hue("heal"):c.ko?gold:ivory;
+                tone.a=Clamp01((.89f-age)*4.81f);
+                string num=c.ko?"KO":c.amount<0?"+"+(-c.amount):c.amount.ToString();
+                Type(rect,num,fontSize,new Color(0,0,0,tone.a));rect.y-=2;Type(rect,num,fontSize,tone);
+            }
+        }
+
+        void Score(Snapshot score,bool active)
+        {
+            float mid=w*.5f;
+            Fill(new Rect(-ox/k,-oy/k,Screen.width/k,65+oy/k),ink);
+            Fill(new Rect(0,64,w,1),edge);
+            Type(new Rect(mid-86,4,172,20),"L E A G U E   M A N A G E R",14,gold);
+            int seconds=Frame.time;
+            if(!ended && !Frame.IsFight && index<Last)seconds+=Clamp(FloorToInt(clock/MinuteSeconds*60),0,59);
+            Type(new Rect(mid-82,19,164,45),$"{seconds/60:00}:{seconds%60:00}",34,ivory);
+            for(int s=0;s<2;s++)
+            {
+                Color team=ReplayStage.Side(s);
+                float x=s==0?mid-487:mid+147;
+                var align=s==0?TextAnchor.MiddleRight:TextAnchor.MiddleLeft;
+                Type(new Rect(x,1,340,36),match.teams[s],27,team,align);
+                Type(new Rect(x,32,340,28),
+                    $"{score.gold[s]/1000f:0.0}k gold    /    {score.towers[s]} towers    /    {score.dragons[s]} dragons    /    {score.barons[s]} barons",17,silver,align);
+                float left=s==0?mid-141:mid+87;
+                Type(new Rect(left,1,54,59),score.kills[s].ToString(),38,ivory);
+                Fill(new Rect(s==0?0:mid+86,63,mid-86,2),team);
+            }
+            if(!active)return;
+#if UNITY_ANDROID && !UNITY_EDITOR
+            if(!ended && Key(new Rect(4,6,134,51),"Save & leave"))owner.Cancel();
+#endif
+            if(Key(new Rect(w-138,6,134,51),stage.Following?"Unfollow":"Close-up",stage.Following))
+            {
+                if(stage.Following){stage.ToggleView();RenderFrame();}
+                else {stage.Focus(2);lineups=true;RenderFrame();}
+            }
+        }
+
+        void Lineups(Snapshot score,bool battle,bool active)
+        {
+            for(int i=0;i<10;i++)
+            {
+                int s=i/5;
+                var p=score.players[i];
+                float x=s==0?6:w-204,y=146+(i%5)*76;
+                var color=ReplayStage.Side(s);
+                Fill(new Rect(x,y,198,71),ink);Fill(new Rect(x,y,3,69),color);
+                Type(new Rect(x+3,y,192,34),p.name,23,ivory);
+                Type(new Rect(x+3,y+31,192,29),$"{p.champion}   {p.kills}/{p.deaths}/{p.assists}",18,silver);
+                if(battle)Fill(new Rect(x+8,y+62,182*stage.Fraction(i),4),color);
+                if(stage.Selected==i)Fill(new Rect(x,y,198,2),gold);
+                if(active && GUI.Button(new Rect(x,y,198,71),GUIContent.none,GUIStyle.none))
+                {
+                    stage.Focus(i);lineups=false;RenderFrame();
+                }
+            }
+        }
+
+        void Log(Snapshot f)
+        {
+            float left=(w-808)*.5f,top=(h-562)*.5f;
+            Fill(new Rect(0,0,w,h),new Color(.01f,.019f,.04f,.54f));
+            Fill(new Rect(left,top,808,562),ink);
+            int n=0;
+            while(n<f.casts.Length && f.casts[n].hit<=clock)n++;
+            int pages=Max(1,(n+7)/8);logPage=Clamp(logPage,0,pages-1);
+            Type(new Rect(left,top+4,808,42),$"ABILITY LOG    /    {logPage+1} OF {pages}    /    TAP TO REPLAY",20,gold);
+            if(n==0)Type(new Rect(left,top+210,808,60),"No hits have landed yet.",23,ivory);
+            for(int j=0;j<8;j++)
+            {
+                int i=n-1-logPage*8-j;
+                if(i<0)break;
                 var c=f.casts[i];
                 string from=c.src==10?f.encounter:f.players[c.src].champion;
                 string to=c.dst==10?f.encounter:f.players[c.dst].champion;
                 string amount=c.ko?"KO":c.amount<0?"+"+(-c.amount):c.amount.ToString();
-                if (GUI.Button(new Rect(263,137+j*52,754,48),
-                    $"{c.hit:F2}s     {from}   /   {c.title}    →    {to}     {amount}",button))
+                var row=new Rect(left+17,top+52+j*54,774,49);
+                if(Key(row,$"{c.hit:0.00}s      {from}    /    {c.title}    /    {to}      {amount}"))
                 {
-                    clock = Mathf.Max(0,c.hit-c.duration-.25f);
-                    paused = logOpen = false;
-                    RenderFrame();
-                    return;
+                    Seek(index,Max(0,c.hit-c.duration-.29f));paused=false;return;
                 }
+                Fill(new Rect(row.x,row.y,5,row.height),Elemental.Hue(c.fx));
             }
-            if (logPage>0 && GUI.Button(new Rect(264,567,169,50),"Newer",button)) logPage--;
-            if (GUI.Button(new Rect(455,567,370,50),"Close log",button)) logOpen=false;
-            if (logPage+1<pages && GUI.Button(new Rect(847,567,169,50),"Older",button)) logPage++;
+            if(logPage>0 && Key(new Rect(left+17,top+494,175,53),"Newer"))logPage--;
+            if(Key(new Rect(left+202,top+494,404,53),"Close log",true))logOpen=false;
+            if(logPage+1<pages && Key(new Rect(left+616,top+494,175,53),"Older"))logPage++;
         }
 
-        static void Panel(Rect r)
+        void Controls(bool battle)
         {
-            Color saved = GUI.color;
-            GUI.color = new Color(.035f,.04f,.065f,.94f);
-            GUI.DrawTexture(r,Texture2D.whiteTexture);
-            GUI.color = saved;
+            float center=w*.5f;
+            string camera=stage.Following?"Follow":stage.Mode==ReplayStage.View.Director?"Director":stage.Mode==ReplayStage.View.Wide?"Wide":"Orbit";
+            if(Key(new Rect(4,73,125,48),camera)){stage.ToggleView();RenderFrame();}
+            if(Key(new Rect(134,73,119,48),sound.Muted?"Unmute":"Mute"))sound.Mute(!sound.Muted);
+            if(Key(new Rect(w-130,73,126,48),"Hide HUD"))hidden=true;
+            if(Key(new Rect(w-278,73,143,48),battle?"Ability log":"Last fight"))
+            {
+                if(battle){logPage=0;logOpen=true;return;}
+                LastClash();return;
+            }
+            if(ended)
+            {
+                Type(new Rect(center-152,69,304,54),"V I C T O R Y",27,gold);
+            }
+            else if(battle)
+            {
+                var r=new Rect(center-153,70,306,47);Fill(r,ink);
+                if(Frame.IsObjective)
+                {
+                    Type(new Rect(r.x,r.y,306,36),Frame.encounter.ToUpperInvariant()+"      "+stage.Health(10)+" HP",22,gold);
+                    Fill(new Rect(r.x+9,r.y+37,288,5),edge);
+                    Fill(new Rect(r.x+9,r.y+37,288*stage.Fraction(10),5),gold);
+                }
+                else Type(r,"T E A M F I G H T",20,gold);
+            }
+            if(paused && !ended)
+            {
+                if(Key(new Rect(4,h-169,192,50),stage.Bloom?"Glow on":"Glow off"))
+                {
+                    stage.Bloom=!stage.Bloom;PlayerPrefs.SetInt("lm.bloom",stage.Bloom?1:0);
+                }
+#if UNITY_ANDROID && !UNITY_EDITOR
+                if(Key(new Rect(w-195,h-169,191,50),"Classic viewer"))owner.Classic();
+#endif
+            }
+            var lower=new Rect(210,h-158,w-420,42);
+            Fill(lower,new Color(.018f,.035f,.055f,.831f));
+            Type(lower,lineups?"Tap a player to follow them":status,ended?28:22,ended?gold:ivory);
+            Fill(new Rect(-ox/k,h-110,Screen.width/k,Screen.height/k-h+110),ink);
+            var seek=new Rect(21,h-111,w-42,41);
+            Fill(new Rect(seek.x,seek.y+19,seek.width,3),edge);
+            float completed=ended?1:(index+clock/Duration)/match.frames.Length;
+            Fill(new Rect(seek.x,seek.y+19,seek.width*completed,3),gold);
+            for(int i=0;i<=Last;i++)
+            {
+                if(!match.frames[i].IsFight)continue;
+                float x=seek.x+seek.width*i/match.frames.Length;
+                Fill(new Rect(x,seek.y+12,4,16),match.frames[i].IsObjective?gold:silver);
+            }
+            Fill(new Rect(seek.x+seek.width*completed-4,seek.y+10,8,21),ivory);
+            var ev=Event.current;
+            if(ev.type==EventType.MouseDown && seek.Contains(ev.mousePosition))
+            {
+                float pos=Clamp01((ev.mousePosition.x-seek.x)/seek.width)*match.frames.Length;
+                int at=Min(Last,FloorToInt(pos));
+                var to=match.frames[at];
+                Seek(at,(pos-at)*(to.IsFight?to.seconds:MinuteSeconds));ev.Use();return;
+            }
+            float button=(w-44)/6;
+            float y=h-67;
+            if(Key(new Rect(7,y,button,58),ended?"Replay":paused?"Play":"Pause",true))
+            {
+                if(ended){Seek(0);paused=false;}
+                else{paused=!paused;if(paused)sound.Silence();}
+            }
+            if(Key(new Rect(13+button,y,button,58),captions[rate]))rate=(rate+1)%rates.Length;
+            if(Key(new Rect(19+button*2,y,button,58),battle?"Replay clash":"Replay minute")){Seek(index);paused=false;}
+            if(Key(new Rect(25+button*3,y,button,58),"Next clash")){NextClash();paused=false;}
+            if(Key(new Rect(31+button*4,y,button,58),lineups?"Hide players":"Players"))lineups=!lineups;
+            if(Key(new Rect(37+button*5,y,button,58),ended?(Closed==null?"Restart":"Back to club"):"Result",ended))
+            {
+                if(ended){if(Closed!=null)Closed.Invoke();else Seek(0);}
+                else Finish();
+            }
         }
-
         void OnGUI()
         {
-            if (match == null) return;
-            if (text == null)
+            if(match==null)return;
+            if(label==null)
             {
-                text = new GUIStyle(GUI.skin.label) { alignment = TextAnchor.MiddleCenter, fontSize = 17, richText = false };
-                text.normal.textColor = new Color(.88f,.86f,.79f);
-                bold = new GUIStyle(text) { fontStyle = FontStyle.Bold, fontSize = 22 };
-                button = new GUIStyle(GUI.skin.button) { fontSize = 18, fontStyle = FontStyle.Bold };
+                font=Resources.Load<Font>("LeagueType");
+                label=new GUIStyle(GUI.skin.label) {richText=false,wordWrap=false,clipping=TextClipping.Clip,padding=new RectOffset()};
+                if(font)label.font=font;
             }
-
-            var safe = Screen.safeArea;
-            var old = GUI.matrix;
-            float k = Mathf.Min(safe.width/1280f, safe.height/720f);
-            GUI.matrix = Matrix4x4.TRS(new Vector3(safe.center.x-640*k, Screen.height-safe.center.y-360*k,0),
-                                        Quaternion.identity, new Vector3(k,k,1));
-            var f = Frame;
-            // Do not announce a capture until the decisive cast actually lands.
-            bool contested = !ended && f.IsFight && clock < f.casts[f.casts.Length-1].hit;
-            var score = contested ? match.frames[Mathf.Max(0,index-1)] : f;
-            Panel(new Rect(0,0,1280,62));
-            GUI.Label(new Rect(498,2,284,28),"LEAGUE MANAGER",text);
-            GUI.Label(new Rect(498,27,284,32),$"{f.time/60:00}:00",bold);
-            for (int s=0; s<2; s++)
+            Rect safe=Screen.safeArea;
+            if(safe.width<1||safe.height<1)return;
+            k=Min(safe.width/1280f,safe.height/720f);
+            w=safe.width/k;h=safe.height/k;ox=safe.x;oy=Screen.height-safe.yMax;
+            var saved=GUI.matrix;
+            GUI.matrix=Matrix4x4.TRS(new Vector3(ox,oy,0),Quaternion.identity,new Vector3(k,k,1));
+            if(hidden)
             {
-                int x = s == 0 ? 8 : 1044;
-                GUI.Label(new Rect(s*790,0,490,36),$"{match.teams[s]}    {score.kills[s]} K    {score.gold[s]:N0} gold",bold);
-                GUI.Label(new Rect(s*790,32,490,26),$"Towers {score.towers[s]}     Dragon {score.dragons[s]}     Baron {score.barons[s]}",text);
-                for (int j=0; j<5; j++)
-                {
-                    int slot = 5*s+j;
-                    var p = score.players[slot];
-                    int y = 116 + 90*j;
-                    Panel(new Rect(x,y,228,78));
-                    GUI.Label(new Rect(x,y+3,228,34),p.name,bold);
-                    GUI.Label(new Rect(x,y+32,228,32),$"{p.champion}   {p.kills}/{p.deaths}/{p.assists}",text);
-                    if (f.IsFight && !ended)
-                    {
-                        GUI.color = ReplayStage.Side(s);
-                        GUI.DrawTexture(new Rect(x+10,y+65,208f*stage.Fraction(slot),4),Texture2D.whiteTexture);
-                        GUI.color = Color.white;
-                    }
-                }
+                if(GUI.Button(new Rect(0,0,w,h),GUIContent.none,GUIStyle.none) && !orbitGesture)hidden=false;
             }
-            if (logOpen)
+            else
             {
-                FightLog(f);
-                GUI.matrix=old;
-                return;
+                bool battle=!ended && Frame.IsFight;
+                Snapshot score=battle && clock<Decisive?Previous:Frame;
+                Floating(Frame);Score(score,!logOpen);
+                if(lineups)Lineups(score,battle,!logOpen);
+                if(logOpen)Log(Frame);else Controls(battle);
             }
-            if (!ended && f.IsFight)
-            {
-                if (GUI.Button(new Rect(1051,65,215,46),"Ability log",button)) { logPage=0; logOpen=true; }
-                if (f.IsObjective)
-                {
-                    Panel(new Rect(478,70,324,44));
-                    GUI.Label(new Rect(478,70,324,32),$"{f.encounter.ToUpperInvariant()}   {stage.Fraction(10)*f.hp[10]:0} HP",text);
-                    GUI.color = new Color(.86f,.69f,.37f);
-                    GUI.DrawTexture(new Rect(488,103,304*stage.Fraction(10),5),Texture2D.whiteTexture);
-                    GUI.color=Color.white;
-                }
-            }
-            else if (!ended && GUI.Button(new Rect(1051,65,215,46),"Last fight",button))
-            {
-                for (int i=index-1; i>0; i--) if (match.frames[i].IsFight) { Seek(i); paused=false; break; }
-            }
-            Panel(new Rect(215,590,850,48));
-            GUI.Label(new Rect(215,590,850,48),status,bold);
-            Panel(new Rect(0,646,1280,74));
-            if (GUI.Button(new Rect(12,656,154,54),ended?"Replay":paused?"Play":"Pause",button))
-            {
-                if (ended) { Seek(0); paused=false; }
-                else paused = !paused;
-            }
-            if (GUI.Button(new Rect(178,656,112,54),rates[rate]+"×",button)) rate=(rate+1)%rates.Length;
-            if (GUI.Button(new Rect(302,656,186,54),"Replay minute",button)) { Seek(index); paused=false; }
-            if (GUI.Button(new Rect(500,656,186,54),"Next clash",button)) { NextClash(); paused=false; }
-            if (GUI.Button(new Rect(698,656,157,54),"Result",button)) Finish();
-            var step = GUI.HorizontalSlider(new Rect(884,675,362,28),index,0,Last);
-            if (Mathf.RoundToInt(step)!=index) Seek(Mathf.RoundToInt(step));
-            bool close = ended && Closed != null && GUI.Button(new Rect(516,80,248,52),"Back to club",button);
-#if UNITY_ANDROID && !UNITY_EDITOR
-            if (!ended && GUI.Button(new Rect(20,66,201,45),"Save & leave",button)) owner.Cancel();
-            if (paused && !ended && GUI.Button(new Rect(19,571,203,50),"Classic viewer",button)) owner.Classic();
-#endif
-            GUI.matrix=old;
-            if (close) Closed?.Invoke();
+            GUI.matrix=saved;
         }
     }
 }
