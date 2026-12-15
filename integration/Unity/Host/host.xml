@@ -1,9 +1,9 @@
 <application xmlns:android="http://schemas.android.com/apk/res/android">
-  <meta-data android:name="org.godotengine.plugin.v2.LeagueBroadcast"
-             android:value="com.mkolonias.league.LeagueBroadcast" />
-  <activity android:name="com.mkolonias.league.LeagueActivity"
+  <meta-data android:name="org.godotengine.plugin.v2.TableBridge"
+             android:value="com.mkolonias.snooker.TableBridge" />
+  <activity android:name="com.mkolonias.snooker.CareerActivity"
             android:theme="@android:style/Theme.Material.NoActionBar.Fullscreen"
-            android:screenOrientation="sensorLandscape" android:exported="true"
+            android:screenOrientation="sensorPortrait" android:exported="true"
             android:launchMode="singleTop"
             android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|density|keyboard|keyboardHidden|navigation|uiMode|locale|layoutDirection|fontScale|touchscreen">
     <intent-filter>

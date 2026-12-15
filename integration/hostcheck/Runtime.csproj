@@ -6,7 +6,8 @@
     <LangVersion>9</LangVersion>
   </PropertyGroup>
   <ItemGroup>
-    <Compile Include="../Unity/Assets/LeagueManager/*.cs" />
+    <Compile Include="../Unity/Assets/Match/*.cs"/>
+    <Compile Include="../Unity/Assets/Core/*.cs" />
     <!-- Compile against the earlier shared API as a preflight only. No package is shipped. -->
     <PackageReference Include="UnityEngine.Modules" Version="2021.3.33" />
   </ItemGroup>
