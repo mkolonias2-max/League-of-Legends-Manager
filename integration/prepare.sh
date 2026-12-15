@@ -1,7 +1,13 @@
 #!/usr/bin/env bash
-# Start from the root of a clean checkout, on Linux or on a Mac with GODOT_BIN set.
+# Start from a clean checkout on Linux, macOS or the Windows Unity builder.
 set -euo pipefail
 cd "$(dirname "$0")/.."
+case "$(uname -s)" in
+  CYGWIN*|MINGW*|MSYS*)
+    script="$(cygpath -aw "$PWD/integration/prepare-windows.ps1")"
+    exec powershell.exe -NoProfile -NonInteractive -File "$script"
+    ;;
+esac
 STAGE="$(mktemp -d)"
 trap 'rm -rf "$STAGE"' EXIT
 if [ -n "${GODOT_BIN:-}" ]; then

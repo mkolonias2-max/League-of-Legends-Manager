@@ -1,0 +1,2 @@
+integration/*.sh text eol=lf
+integration/tests/*.sh text eol=lf

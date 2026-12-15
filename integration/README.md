@@ -18,7 +18,7 @@ The Android contract test installs a temporary probe activity in a separate Grad
 
 ## Unity Build Automation
 
-Choose a Linux Android build target in Unity Cloud with access to the full Git repository. The account owner controls build billing and signing. The initial target can be run manually with automatic builds disabled until the first export is confirmed.
+Choose an Android build target on Windows 11 24H2 or macOS in Unity Cloud with access to the full Git repository. The Windows pre-build hook runs the pinned native Godot console exporter with PowerShell and verifies the archive checksum before extraction. The account owner controls build billing and signing. The initial target can be run manually with automatic builds disabled until the first export is confirmed.
 
 | Setting | Value |
 | --- | --- |

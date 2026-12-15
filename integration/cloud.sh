@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Unity Build Automation pre-build script for a Linux/macOS target.
+# Unity Build Automation pre-build script for Windows or macOS builders.
 set -euo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"
 for candidate in "$here" "${WORKSPACE:-/missing}/integration" "$PWD/integration" "$PWD/.."; do

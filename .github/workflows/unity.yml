@@ -9,6 +9,23 @@ concurrency:
   group: league-unity-${{ github.ref }}
   cancel-in-progress: true
 jobs:
+  windows-export:
+    name: Test the Unity Cloud Windows pre-build hook
+    runs-on: windows-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - name: Run the pre-build script from the Unity subfolder
+        working-directory: integration/Unity
+        shell: bash
+        run: |
+          set -euo pipefail
+          bash ../cloud.sh 2>&1 | tee "$RUNNER_TEMP/league-export.log"
+          if grep -E 'Parse Error|Failed to load script|SCRIPT ERROR' "$RUNNER_TEMP/league-export.log"; then exit 1; fi
+          test -s Host/game.zip
+          test -s Assets/LeagueIcon.png
   verify:
     name: Verify the Android host and replay
     runs-on: ubuntu-latest
