@@ -1,4 +1,4 @@
-package com.mkolonias.league;
+package com.mkolonias.snooker;
 
 import android.app.Activity;
 import android.content.Intent;
@@ -8,26 +8,25 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import org.json.JSONObject;
 
-// Test harness only. An Android Activity models four kinds of return from the player.
+// This activity is substituted only for the CI emulator round trip.
 public final class ReplayProbe extends Activity {
-    private static final String KEY = "league.fixture";
-
+    private static final String KEY="snooker.ticket";
     @Override public void onCreate(Bundle state) {
         super.onCreate(state);
-        String id = getIntent().getStringExtra(KEY);
+        String id=getIntent().getStringExtra(KEY);
         try {
-            if (id == null || !id.matches("[0-9a-f]{32}")) throw new AssertionError("Invalid id");
-            File packet = new File(getCacheDir(),"broadcast/" + id + ".json");
-            JSONObject fixture = new JSONObject(new String(Files.readAllBytes(packet.toPath()), StandardCharsets.UTF_8));
-            if (fixture.getInt("format") != 1 || fixture.getJSONArray("teams").length()!=2 ||
-                    fixture.getJSONArray("frames").length()<26 || fixture.has("cash")) throw new AssertionError("Invalid fixture");
-            int n = getPreferences(MODE_PRIVATE).getInt("step",0);
-            if (!getPreferences(MODE_PRIVATE).edit().putInt("step",n+1).commit()) throw new AssertionError("Write failed");
-            Intent reply = new Intent().putExtra(KEY,n==2?"outdated":id);
-            if (n==0) setResult(RESULT_CANCELED,reply);
-            else if (n==1) setResult(RESULT_FIRST_USER,reply);
-            else setResult(RESULT_OK,reply);
+            if(id==null||!id.matches("[0-9a-f]{32}"))throw new AssertionError("Invalid id");
+            File packet=new File(getCacheDir(),"snooker/"+id+".json");
+            JSONObject fixture=new JSONObject(new String(Files.readAllBytes(packet.toPath()),StandardCharsets.UTF_8));
+            if(fixture.getJSONArray("players").length()!=2||fixture.has("cash"))throw new AssertionError("Invalid packet");
+            int n=getPreferences(MODE_PRIVATE).getInt("step",0);
+            getPreferences(MODE_PRIVATE).edit().putInt("step",n+1).commit();
+            File dir=new File(getFilesDir(),"tables");
+            if(!dir.isDirectory()&&!dir.mkdirs())throw new AssertionError("Failed to make tables");
+            Files.write(new File(dir,id+".json").toPath(),fixture.toString().getBytes(StandardCharsets.UTF_8));
+            Intent reply=new Intent().putExtra(KEY,n==2?"outdated":id);
+            setResult(n==1?RESULT_FIRST_USER:RESULT_OK,reply);
             finish();
-        } catch(Exception e) { throw new AssertionError(e); }
+        }catch(Exception e){throw new AssertionError(e);}
     }
 }

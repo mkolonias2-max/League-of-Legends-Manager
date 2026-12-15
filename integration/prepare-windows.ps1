@@ -4,12 +4,10 @@ $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version Latest
 Add-Type -AssemblyName System.IO.Compression.FileSystem
 $root = Split-Path -Parent $PSScriptRoot
-$stage = Join-Path ([System.IO.Path]::GetTempPath()) ("league-" + [guid]::NewGuid().ToString('N'))
+$stage = Join-Path ([System.IO.Path]::GetTempPath()) ("snooker-" + [guid]::NewGuid().ToString('N'))
 $game = Join-Path $stage 'game'
 $pack = Join-Path $stage 'game.zip'
 $hostPack = Join-Path $root 'integration\Unity\Host\game.zip'
-$icon = Join-Path $root 'integration\Unity\Assets\LeagueIcon.png'
-$iconScript = Join-Path $root 'integration\tests\export_icon.gd'
 $archive = Join-Path $stage 'godot.zip'
 $release = 'https://github.com/godotengine/godot/releases/download/4.5.1-stable/Godot_v4.5.1-stable_win64.exe.zip'
 $digest = 'defccc78669e644861b4247626b01ae362cd9f23975edf19c8bfd2eb1f6a1783'
@@ -23,7 +21,7 @@ try {
     }
     [System.IO.Compression.ZipFile]::ExtractToDirectory($archive, $stage)
     $engine = Join-Path $stage 'Godot_v4.5.1-stable_win64_console.exe'
-    foreach ($part in 'atlas','combat','ui','broadcast','*.gd','*.tscn','project.godot','export_presets.cfg','rosters.json') {
+    foreach ($part in '*.gd','*.tscn','project.godot','export_presets.cfg') {
         Copy-Item -Path (Join-Path $root $part) -Destination $game -Recurse -Force
     }
     # In a redirected, non-interactive Windows worker, parallel font imports can
@@ -39,13 +37,11 @@ try {
     if ($LASTEXITCODE -ne 0) { throw 'Management export failed.' }
     $zip = [System.IO.Compression.ZipFile]::OpenRead($pack)
     try {
-        foreach ($asset in 'project.binary','.godot/uid_cache.bin','broadcast/session.gdc','broadcast/match_packet.gdc','manager.gdc','rosters.json') {
+        foreach ($asset in 'project.binary','.godot/uid_cache.bin','table_port.gdc','real_roster.gdc','main.gdc') {
             $entry = $zip.GetEntry($asset)
             if ($null -eq $entry -or $entry.Length -eq 0) { throw "Missing from game.zip: $asset" }
         }
     } finally { $zip.Dispose() }
-    & $engine --headless --path $game --script $iconScript -- $icon
-    if ($LASTEXITCODE -ne 0 -or (Get-Item -LiteralPath $icon).Length -eq 0) { throw 'Icon export failed.' }
     Copy-Item -LiteralPath $pack -Destination $hostPack -Force
     Write-Output 'Prepared the Android management assets on Windows.'
 } finally {

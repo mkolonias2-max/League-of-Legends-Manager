@@ -1,9 +1,9 @@
 plugins { id 'com.android.application' }
 android {
-    namespace 'com.mkolonias.league.hosttest'
+    namespace 'com.mkolonias.snooker.hosttest'
     compileSdk 35
     defaultConfig {
-        applicationId 'com.mkolonias.league.hosttest'
+        applicationId 'com.mkolonias.snooker.hosttest'
         minSdk 26
         targetSdk 35
         ndk { abiFilters 'arm64-v8a', 'x86_64' }

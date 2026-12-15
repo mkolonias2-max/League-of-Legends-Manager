@@ -7,6 +7,7 @@ using UnityEditor.Build;
 using UnityEditor.Build.Reporting;
 using UnityEditor.SceneManagement;
 using UnityEngine;
+using Snooker;
 
 namespace LeagueManager
 {
@@ -22,7 +23,7 @@ namespace LeagueManager
     }
 
     // Both Build Automation and the command-line export must produce one complete APK.
-    public sealed class CheckLeaguePackage : IPostprocessBuildWithReport
+    public sealed class CheckSnookerPackage : IPostprocessBuildWithReport
     {
         public int callbackOrder => 910;
         public void OnPostprocessBuild(BuildReport report)
@@ -33,41 +34,32 @@ namespace LeagueManager
             try
             {
                 string hash = HostInstaller.VerifyPackage(path);
-                Debug.Log($"League Manager APK verified both ARM64 engines and career data, {new FileInfo(path).Length} bytes, SHA-256 {hash}");
+                Debug.Log($"{App.Title} APK verified both ARM64 engines and career data, {new FileInfo(path).Length} bytes, SHA-256 {hash}");
             }
             catch (Exception e)
             {
-                throw new BuildFailedException("Incomplete League Manager APK. " + e.Message);
+                throw new BuildFailedException("Incomplete snooker APK. " + e.Message);
             }
         }
     }
 
     public static class AndroidBuild
     {
-        const string ScenePath = "Assets/LeagueManager/Match.unity";
+        const string ScenePath = "Assets/Match/Competition.unity";
 
         // Also used as the Unity Build Automation pre-export entry point.
         public static void Configure()
         {
             string root = Directory.GetParent(Application.dataPath).FullName;
-            if (ManagementExport.Ensure(root, message => Debug.Log(message)))
-                AssetDatabase.ImportAsset("Assets/LeagueIcon.png", ImportAssetOptions.ForceSynchronousImport | ImportAssetOptions.ForceUpdate);
-            Preview.Check();
-            PlayerSettings.productName = "League Manager";
-            var icon = AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/LeagueIcon.png");
-            if (icon == null) throw new BuildFailedException("Missing League Manager icon.");
-            PlayerSettings.SetIconsForTargetGroup(BuildTargetGroup.Unknown, new[] { icon });
-            const string typeface = "Assets/Resources/LeagueType.ttf";
-            File.Copy(Path.GetFullPath(Path.Combine(root,"..","..","ui","BarlowCondensed-SemiBold.ttf")),
-                      Path.Combine(root,typeface),true);
-            AssetDatabase.ImportAsset(typeface,ImportAssetOptions.ForceSynchronousImport | ImportAssetOptions.ForceUpdate);
-            if (!AssetDatabase.LoadAssetAtPath<Font>(typeface))
-                throw new BuildFailedException("Missing match typeface.");
-            Preview.CheckStage();
-            PlayerSettings.companyName = "League Manager";
-            PlayerSettings.bundleVersion = "0.8.0";
-            PlayerSettings.Android.bundleVersionCode = 8;
-            PlayerSettings.SetApplicationIdentifier(NamedBuildTarget.Android, "com.mkolonias.leaguemanager.matches");
+            ManagementExport.Ensure(root, message => Debug.Log(message));
+            TableInspection.Check();
+            PlayerSettings.productName=App.Title;
+            PlayerSettings.companyName="Mkolonias";
+            PlayerSettings.bundleVersion="1.0.0";
+            PlayerSettings.Android.bundleVersionCode=101;
+            PlayerSettings.SetApplicationIdentifier(NamedBuildTarget.Android,App.Package);
+            Debug.Log($"Snooker identity {PlayerSettings.productName} {PlayerSettings.GetApplicationIdentifier(NamedBuildTarget.Android)}");
+            PlayerSettings.SetIconsForTargetGroup(BuildTargetGroup.Unknown,new[]{TableInspection.Icon()});
             PlayerSettings.SetScriptingBackend(NamedBuildTarget.Android, ScriptingImplementation.IL2CPP);
             PlayerSettings.Android.targetArchitectures = AndroidArchitecture.ARM64;
             PlayerSettings.Android.applicationEntry = AndroidApplicationEntry.Activity;
@@ -78,7 +70,7 @@ namespace LeagueManager
             EditorUserBuildSettings.exportAsGoogleAndroidProject = false;
 
             var scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
-            new GameObject("League Manager").AddComponent<MatchViewer>();
+            new GameObject(App.Title).AddComponent<MatchRoom>();
             if (!EditorSceneManager.SaveScene(scene, ScenePath))
                 throw new BuildFailedException("Failed to prepare match scene.");
             EditorBuildSettings.scenes = new[] { new EditorBuildSettingsScene(ScenePath, true) };
@@ -88,7 +80,7 @@ namespace LeagueManager
         public static void Build()
         {
             Configure();
-            string output = Path.GetFullPath(Path.Combine(Application.dataPath, "..", "Build", "League-Manager.apk"));
+            string output = Path.GetFullPath(Path.Combine(Application.dataPath, "..", "Build", App.Title+".apk"));
             Directory.CreateDirectory(Path.GetDirectoryName(output));
             var report = BuildPipeline.BuildPlayer(new BuildPlayerOptions {
                 scenes = new[] { ScenePath },

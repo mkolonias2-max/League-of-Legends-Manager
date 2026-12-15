@@ -1,6 +1,7 @@
 using System;
 using System.Diagnostics;
 using System.IO;
+using System.IO.Compression;
 
 namespace LeagueManager
 {
@@ -10,12 +11,15 @@ namespace LeagueManager
     {
         static bool Ready(string project)
         {
-            foreach (var relative in new[] {"Host/game.zip", "Assets/LeagueIcon.png"})
+            string archive=Path.Combine(project,"Host","game.zip");
+            if(!File.Exists(archive))return false;
+            try
             {
-                var file = new FileInfo(Path.Combine(project,relative));
-                if (!file.Exists || file.Length == 0) return false;
+                using(var zip=ZipFile.OpenRead(archive))
+                    return zip.GetEntry("table_port.gdc")!=null &&
+                        zip.GetEntry(Snooker.App.Promoter?"promoter.gdc":"career_state.gdc")!=null;
             }
-            return true;
+            catch(InvalidDataException){return false;}
         }
 
         public static bool Ensure(string project, Action<string> log)
@@ -26,7 +30,7 @@ namespace LeagueManager
             bool windows = Path.DirectorySeparatorChar == '\\';
             var script = Path.Combine(scripts, windows ? "prepare-windows.ps1" : "prepare.sh");
             if (!File.Exists(script) || !File.Exists(Path.Combine(root,"project.godot")))
-                throw new FileNotFoundException("The whole League Manager repository must be checked out. Missing " + script + " or project.godot.");
+                throw new FileNotFoundException("The whole game repository must be checked out. Missing " + script + " or project.godot.");
             log("Preparing the Android management assets from the Unity pre-export method.");
             var info = new ProcessStartInfo {
                 FileName = windows ? Path.Combine(Environment.SystemDirectory,"WindowsPowerShell","v1.0","powershell.exe") : "/bin/bash",

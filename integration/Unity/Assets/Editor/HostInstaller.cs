@@ -12,7 +12,7 @@ namespace LeagueManager
     {
         static readonly XNamespace A = "http://schemas.android.com/apk/res/android";
         const string UnityActivity = "com.unity3d.player.UnityPlayerActivity";
-        const string ClubActivity = "com.mkolonias.league.LeagueActivity";
+        const string ClubActivity = "com.mkolonias.snooker.CareerActivity";
 
         public static string VerifyPackage(string path)
         {
@@ -23,8 +23,9 @@ namespace LeagueManager
                 foreach (string entry in new[] {
                     "AndroidManifest.xml", "classes.dex",
                     "lib/arm64-v8a/libunity.so", "lib/arm64-v8a/libil2cpp.so", "lib/arm64-v8a/libgodot_android.so",
-                    "assets/project.binary", "assets/.godot/uid_cache.bin", "assets/manager.gdc",
-                    "assets/rosters.json", "assets/broadcast/session.gdc", "assets/broadcast/match_packet.gdc"
+                    "assets/project.binary", "assets/.godot/uid_cache.bin", "assets/table_port.gdc",
+                    "assets/"+(Snooker.App.Promoter?"promoter.gdc":"career_state.gdc"),
+                    "assets/real_roster.gdc", "assets/main.gdc", "assets/table_sim.gdc"
                 })
                 {
                     var item = apk.GetEntry(entry);
@@ -83,15 +84,15 @@ namespace LeagueManager
             if (!found) throw new InvalidDataException("Missing UnityPlayerActivity. Select Activity in Android player settings.");
             foreach(var file in Directory.GetFiles(Path.Combine(host,"java"), "*.java", SearchOption.AllDirectories))
             {
-                string dest = Path.Combine(source, "java", "com", "mkolonias", "league", Path.GetFileName(file));
+                string dest = Path.Combine(source, "java", "com", "mkolonias", "snooker", Path.GetFileName(file));
                 Directory.CreateDirectory(Path.GetDirectoryName(dest));
                 File.Copy(file, dest, true);
             }
             // Own a separate asset source set. Never remove Unity's generated data.
-            string assets = Path.Combine(app, "leagueAssets");
+            string assets = Path.Combine(app, "tableAssets");
             if (Directory.Exists(assets)) Directory.Delete(assets, true);
             ZipFile.ExtractToDirectory(archive,assets);
-            foreach(string path in new [] {"project.binary",".godot/uid_cache.bin","rosters.json","broadcast/session.gdc"})
+            foreach(string path in new [] {"project.binary",".godot/uid_cache.bin","real_roster.gdc","main.gdc","table_port.gdc"})
                 if (!File.Exists(Path.Combine(assets,path))) throw new InvalidDataException("Missing exported asset " + path);
             File.Copy(Path.Combine(host,"host.gradle"),Path.Combine(app,"host.gradle"),true);
             string build = Path.Combine(app, "build.gradle");
