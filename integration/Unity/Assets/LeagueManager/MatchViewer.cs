@@ -7,7 +7,7 @@ namespace LeagueManager
     // MatchPacket is read-only. Only the manager can commit a career result.
     public sealed class MatchViewer : MonoBehaviour
     {
-        public event Action Closed;
+        public event Action Closed, Abandoned;
         const float MinuteSeconds=5.3f;
         readonly float[] rates={.5f,1,2,4};
         readonly string[] captions={"0.5x","1x","2x","4x"};
@@ -31,18 +31,13 @@ namespace LeagueManager
         readonly Color ink=new Color(.025f,.039f,.069f,.94f), silver=new Color(.69f,.754f,.806f),
             ivory=new Color(.968f,.943f,.872f), gold=new Color(.934f,.762f,.476f),
             edge=new Color(.41f,.531f,.618f,.34f);
-#if UNITY_ANDROID && !UNITY_EDITOR
-        readonly AndroidReplay owner = new AndroidReplay();
-#endif
 
         void Start()
         {
             Application.targetFrameRate=60;
             Screen.sleepTimeout=SleepTimeout.NeverSleep;
-            QualitySettings.antiAliasing=2;
-#if UNITY_ANDROID && !UNITY_EDITOR
-            owner.Open(this);
-#else
+            QualitySettings.antiAliasing=4;
+#if UNITY_EDITOR
             if(match==null)LoadMatch(Resources.Load<TextAsset>("Fixture").text);
 #endif
         }
@@ -115,9 +110,7 @@ namespace LeagueManager
                 else if(logOpen)logOpen=false;
                 else if(lineups)lineups=false;
                 else if(ended)Closed?.Invoke();
-#if UNITY_ANDROID && !UNITY_EDITOR
-                else owner.Cancel();
-#endif
+                else Abandoned?.Invoke();
                 return;
             }
             if(logOpen)return;
@@ -255,9 +248,7 @@ namespace LeagueManager
                 Fill(new Rect(s==0?0:mid+86,63,mid-86,2),team);
             }
             if(!active)return;
-#if UNITY_ANDROID && !UNITY_EDITOR
-            if(!ended && Key(new Rect(4,6,134,51),"Save & leave"))owner.Cancel();
-#endif
+            if(!ended && Abandoned!=null && Key(new Rect(4,6,134,51),"Save & leave"))Abandoned.Invoke();
             if(Key(new Rect(w-138,6,134,51),stage.Following?"Unfollow":"Close-up",stage.Following))
             {
                 if(stage.Following){stage.ToggleView();RenderFrame();}
@@ -348,9 +339,7 @@ namespace LeagueManager
                 {
                     stage.Bloom=!stage.Bloom;PlayerPrefs.SetInt("lm.bloom",stage.Bloom?1:0);
                 }
-#if UNITY_ANDROID && !UNITY_EDITOR
-                if(Key(new Rect(w-195,h-169,191,50),"Classic viewer"))owner.Classic();
-#endif
+
             }
             var lower=new Rect(210,h-158,w-420,42);
             Fill(lower,new Color(.018f,.035f,.055f,.831f));
