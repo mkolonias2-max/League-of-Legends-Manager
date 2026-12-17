@@ -297,12 +297,26 @@ namespace LeagueManager
 
             var finances=Line(content,75,new Color(.048f,.080f,.122f));
             Label(finances,"CLUB FINANCES",170,22,cyan,1);
-            Label(finances,"Base weekly $"+career.WeeklyBaseIncome.ToString("N0"),-1,22,text,1);
+            Label(finances,"Guaranteed $"+career.WeeklyBaseIncome.ToString("N0"),-1,22,text,1);
             Label(finances,"Payroll $"+career.WeeklyPayroll.ToString("N0"),-1,22,text,1);
             Label(finances,"Costs $"+career.WeeklyCosts.ToString("N0"),-1,22,muted,1);
             int net=d.financeIncome-d.financeCosts;
-            Label(finances,d.boardDebt>0?"Board debt $"+d.boardDebt.ToString("N0"):
-                "Last week "+(net>=0?"+$":"−$")+Math.Abs(net).ToString("N0"),-1,22,net<0||d.boardDebt>0?red:cyan,1);
+            Label(finances,"Last week "+(net>=0?"+$":"−$")+Math.Abs(net).ToString("N0"),-1,22,net<0?red:cyan,1);
+            if(d.stage!="Offseason")
+            {
+                int forecast=career.ProjectedWeeklyNet;
+                var budget=Line(content,49,new Color(.048f,.080f,.122f));
+                string scenario=fixture!=null?"if you lose":"without a fixture";
+                Label(budget,"Next week "+scenario+": "+(forecast>=0?"+$":"−$")+Math.Abs(forecast).ToString("N0"),-1,22,forecast<0?red:cyan,1);
+                if(forecast<0)Label(budget,career.CashRunwayWeeks==0?"Under one week of cash":career.CashRunwayWeeks+" weeks of cash at this rate",-1,21,red,1);
+                if(career.WeeklyExpansionSupport>0)Label(budget,"Includes $"+career.WeeklyExpansionSupport.ToString("N0")+" starter support",-1,21,muted,1);
+            }
+            if(d.boardDebt>0||d.expansionTransitionGrant>0)
+            {
+                var debt=Line(content,47);
+                if(d.boardDebt>0)Label(debt,"Board debt $"+d.boardDebt.ToString("N0")+" · repay only from surplus",-1,20,muted,1);
+                if(d.expansionTransitionGrant>0)Label(debt,"Catch-up funding applied: +$"+d.expansionTransitionGrant.ToString("N0"),-1,20,cyan,1);
+            }
             bool pending=!string.IsNullOrEmpty(d.pending);
             var hero=Box(content,"Matchday hero",new Color(.12f,.24f,.35f),true);
             Layout(hero,170);Column(hero,4,13);

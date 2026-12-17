@@ -71,8 +71,8 @@ namespace LeagueManager
             if(!AssetDatabase.LoadAssetAtPath<Font>(typeface))throw new BuildFailedException("Missing native typeface");
             PlayerSettings.productName="League Manager";
             PlayerSettings.companyName="Mkolonias";
-            PlayerSettings.bundleVersion="1.1.1";
-            PlayerSettings.Android.bundleVersionCode=111;
+            PlayerSettings.bundleVersion="1.1.2";
+            PlayerSettings.Android.bundleVersionCode=112;
             // Separate identity protects existing Godot/hybrid saves.
             PlayerSettings.SetApplicationIdentifier(NamedBuildTarget.Android,"com.mkolonias.leaguemanager.unityedition");
             PlayerSettings.SetScriptingBackend(NamedBuildTarget.Android,ScriptingImplementation.IL2CPP);

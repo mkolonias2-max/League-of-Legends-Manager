@@ -39,6 +39,7 @@ namespace LeagueManager
     {
         public int version=1,year=2026,week,club,cash=620000,plan,serial,scouted;
         public int financeIncome,financeCosts,boardAdvanceYear,boardDebt;
+        public int financeRulesVersion,expansionTransitionGrant,financeDebtPayment,financeMatchIncome;
         public uint rng=927381;
         public bool rerolled,regionalTrialistsIntroduced;
         public int practice,youthArrivalWeek=-1,seenYouthBatch,cohesion,teamActivity,teamActivityStamp;
@@ -125,7 +126,7 @@ namespace LeagueManager
             }catch(Exception e){Debug.LogWarning(e.Message);}
             return null;
         }
-        public bool Load(int slot){var d=Read(slot);if(d==null)return false;Data=d;Slot=slot;if(SeedLocalFreeAgents())Save();return true;}
+        public bool Load(int slot){var d=Read(slot);if(d==null)return false;Data=d;Slot=slot;bool changed=SeedLocalFreeAgents();if(MigrateFinances()||changed)Save();return true;}
         public void Save()
         {
             if(Data==null||Slot<1||Slot>5)return;
@@ -147,7 +148,7 @@ namespace LeagueManager
             if(slot<1||slot>5||Exists(slot)||!File.Exists(path))return false;
             var incoming=JsonUtility.FromJson<NativeSave>(File.ReadAllText(path));
             if(incoming==null||incoming.version!=1||incoming.teams==null||incoming.teams.Count<60||incoming.club<0||incoming.club>=incoming.teams.Count||incoming.players.Count<300)return false;
-            Data=incoming;Slot=slot;SeedLocalFreeAgents();Save();return true;
+            Data=incoming;Slot=slot;SeedLocalFreeAgents();MigrateFinances();Save();return true;
         }
         public void Fresh(int slot,int index,string customName=null,string customTag=null,string region=null)
         {
@@ -155,7 +156,7 @@ namespace LeagueManager
             bool custom=index==Seed.rows.Length;
             if(index<0||index>Seed.rows.Length)throw new ArgumentException("Club");
             if(custom&&(string.IsNullOrWhiteSpace(customName)||customName.Length>28||string.IsNullOrEmpty(customTag)||customTag.Length<2||customTag.Length>4||!customTag.All(c=>c>='A'&&c<='Z'||c>='0'&&c<='9')||!Regions.Contains(region)||Seed.rows.Any(c=>c.tag==customTag||string.Equals(c.name,customName,StringComparison.OrdinalIgnoreCase))))throw new ArgumentException("Choose a unique club name, 2–4 character tag and region");
-            Slot=slot;Data=new NativeSave{club=index,cash=custom?420000:560000+Math.Max(0,Seed.rows[index].@base-70)*23000,rng=(uint)Hash(Guid.NewGuid().ToString())};
+            Slot=slot;Data=new NativeSave{club=index,financeRulesVersion=1,cash=custom?420000:560000+Math.Max(0,Seed.rows[index].@base-70)*23000,rng=(uint)Hash(Guid.NewGuid().ToString())};
             foreach(var row in Seed.rows)
             {
                 var t=new NativeClub{name=row.name,tag=row.tag,region=row.region};
@@ -239,7 +240,31 @@ namespace LeagueManager
         public int WeeklyPayroll=>Contracted.Sum(i=>Data.players[i].salary)/52+Data.staff.Sum(s=>s.wage);
         public int WeeklyOverhead=>12000-Data.staff.Where(s=>s.profile==2).Sum(s=>Mathf.RoundToInt(s.wage*StaffRatings(s)[4]/260f));
         public int WeeklyCosts=>WeeklyPayroll+Math.Max(4500,WeeklyOverhead);
-        public int WeeklyBaseIncome=>21000+(Data.club>=Seed.rows.Length?0:Math.Max(0,Seed.rows[Data.club].@base-70)*210)+Benefit(4)/2;
+        public bool IsExpansionClub=>Data.club>=Seed.rows.Length;
+        public int WeeklyLeagueShare=>36000+(IsExpansionClub?11000:Math.Max(0,Seed.rows[Data.club].@base-70)*210);
+        public int WeeklyExpansionSupport=>!IsExpansionClub?0:Data.year==2026?5000:Data.year==2027?2500:0;
+        public int WeeklyBaseIncome=>WeeklyLeagueShare+WeeklyExpansionSupport+Benefit(4)/2;
+        int MatchIncome(bool won)=> (won?13000:4000)+Mathf.RoundToInt(Benefit(7)*.38f*(won?1.25f:1)*(1+.05f*StaffLevel(6)));
+        public int ProjectedWeeklyNet=>WeeklyBaseIncome+(Opponent>=0?MatchIncome(false):0)-WeeklyCosts;
+        public int CashRunwayWeeks=>ProjectedWeeklyNet<0?Math.Max(0,Data.cash)/-ProjectedWeeklyNet:int.MaxValue;
+        // A one-time catch-up for old expansion saves that already burned their
+        // operating cushion. No new debt, contract edits, or repeat on reload.
+        bool MigrateFinances()
+        {
+            if(Data.financeRulesVersion>=1)return false;
+            Data.financeRulesVersion=1;
+            if(IsExpansionClub&&Data.year<=2027&&Data.cash<2*WeeklyCosts)
+            {
+                int missed=Data.history.Count(x=>x.a==Data.club||x.b==Data.club);
+                if(missed>0)
+                {
+                    int catchUp=Math.Min(180000,Math.Min(6,missed)*(WeeklyLeagueShare+WeeklyExpansionSupport-21000));
+                    Data.expansionTransitionGrant=Math.Min(catchUp,2*WeeklyCosts-Data.cash);
+                    Data.cash+=Data.expansionTransitionGrant;
+                }
+            }
+            return true;
+        }
         public int SigningFee(NativePlayer p)=>Discount(p.salary/5);
         public void Promote(int id){Guard();if(!Club.bench.Contains(id))throw new InvalidOperationException("Not a reserve");var p=Data.players[id];int old=Club.roster[p.role];Club.bench.Remove(id);if(old>=0)Club.bench.Add(old);Club.roster[p.role]=id;Save();}
         public void Release(int id){Guard();if(!Club.bench.Contains(id))throw new InvalidOperationException("Move the player to the bench first");var p=Data.players[id];Pay(p.salary*p.years/3);p.team=-1;Club.bench.Remove(id);Data.market.Add(id);Save();}
@@ -329,13 +354,13 @@ namespace LeagueManager
                     p.seasonLaneResponsibility+=q.role==3?adc.lanePositioning:adc.laneCover;
                 }}
             Data.history.Insert(0,new NativeHistory{year=Data.year,week=Data.week,stage=Data.stage,a=a,b=b,winner=win,minutes=last.time/60,laneStats=packet.laneStats,kills=last.kills,gold=last.gold,players=last.players});
-            if(a==Data.club||b==Data.club)Data.financeIncome+=(win==Data.club?13000:4000)+Mathf.RoundToInt(Benefit(7)*.38f*(win==Data.club?1.25f:1)*(1+.05f*StaffLevel(6)));
+            if(a==Data.club||b==Data.club)Data.financeMatchIncome+=MatchIncome(win==Data.club);
         }
         public void Advance()
         {
             if(!Ready||Data.stage=="Offseason")throw new InvalidOperationException("Fill your lineup or start the new season");
             int opp=Opponent;MatchPacket pending=opp<0?null:MatchPacket.Parse(Prepare());
-            Data.financeIncome=0;
+            Data.financeMatchIncome=0;
             var winners=new List<int>();
             foreach(var g in Fixtures)
             {
@@ -346,9 +371,11 @@ namespace LeagueManager
                 Record(a,b,p);winners.Add(p.winner==0?a:b);
             }
             Data.pending=null;Data.draft.Clear();Train();
-            Data.financeIncome+=WeeklyBaseIncome;
-            int payback=Math.Min(7000,Data.boardDebt);
-            Data.boardDebt-=payback;Data.financeCosts=WeeklyCosts+payback;
+            Data.financeIncome=WeeklyBaseIncome+Data.financeMatchIncome;
+            int costs=WeeklyCosts,surplus=Data.financeIncome-costs;
+            int payback=Math.Min(Data.boardDebt,Math.Min(7000,Math.Max(0,Math.Min(surplus,Data.cash+surplus-2*costs))));
+            Data.financeDebtPayment=payback;
+            Data.boardDebt-=payback;Data.financeCosts=costs+payback;
             Data.cash+=Data.financeIncome-Data.financeCosts;
             if(Data.cash<0&&Data.boardAdvanceYear!=Data.year)
             {

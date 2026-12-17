@@ -13,6 +13,7 @@ namespace LeagueManager
         public static void Verify()
         {
             NativeRecruitmentChecks.Verify();
+            NativeFinanceChecks.Verify();
             var dir=Path.Combine(Path.GetTempPath(),"league-native-"+Guid.NewGuid().ToString("N"));
             try
             {
