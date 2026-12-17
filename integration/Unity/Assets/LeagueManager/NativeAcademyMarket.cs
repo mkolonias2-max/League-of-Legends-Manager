@@ -29,14 +29,15 @@ namespace LeagueManager
             if(Data.stage!="Regional"||Data.week<=0||Data.week>=Data.schedule.Count)return;
             if(Data.academyBids==null)Data.academyBids=new List<AcademyRightBid>();
             foreach(var b in Data.academyBids.Where(x=>!x.closed).ToArray())if(!BidIsOpen(b))b.closed=true;
-            foreach(int id in Data.youth)
+            if(Data.week>12||Data.week%4!=0)return; // Three scouting windows at most, not a weekly auction.
+            foreach(int id in Data.youth.OrderByDescending(i=>Data.players[i].potential).ThenByDescending(i=>Data.players[i].Overall).ThenBy(i=>i))
             {
                 var p=Data.players[id];
                 bool fromOurIntake=p.academyHomegrown||(!Data.scoutedIds.Contains(id)&&!p.academyScouted);
-                if(!fromOurIntake||p.age>20||p.team>=0||p.Overall<70||p.potential<88||
+                if(!fromOurIntake||p.age>20||p.team>=0||p.Overall<72||p.potential<90||
                    Data.academyBids.Any(b=>b.player==id)||Data.latestYouth.Contains(id)&&Data.week<=Data.youthArrivalWeek)continue;
-                // Open scouting varies each week, but reloading and renaming do not re-roll it.
-                int pull=Mathf.Clamp(26+(p.potential-88)*6+(p.Overall-70)*2,26,89);
+                // Buyers check a prospect at sparse windows. Reopening or reloading never rerolls it.
+                int pull=Mathf.Clamp(12+(p.potential-90)*4+(p.Overall-72)*2,12,60);
                 if(Hash(Club.tag+"/academy-interest/"+Data.year+"/"+Data.week+"/"+id)%100>=pull)continue;
                 var fits=new List<AcademyRightBid>();
                 for(int buyer=0;buyer<Seed.rows.Length;buyer++)
@@ -66,7 +67,9 @@ namespace LeagueManager
                         wage=wage,closes=AcademyBidDate+3,
                         reason=succession?"Succession plan behind "+starter.name:"Development slot with a path to start"});
                 }
+                if(fits.Count==0)continue;
                 Data.academyBids.AddRange(fits.OrderByDescending(x=>x.fee).ThenBy(x=>Hash(id+"/"+x.buyer)).Take(2));
+                break; // At most one prospect draws offers in a window.
             }
         }
 

@@ -58,14 +58,26 @@ namespace LeagueManager
                 Check(career.Club.roster[oldStarter.role]==upgrade&&career.Club.bench.Contains(oldStarter.id),
                     "existing club can sign and promote a genuine upgrade");
                 var originalYouth=career.Data.youth.ToArray();
-                Check(originalYouth.Length==3&&career.NextYouthWeek==4&&career.CanRerollYouth,"opening youth batch and next arrival");
-                career.Advance();career.Advance();career.Advance();
-                Check(career.Data.latestYouth.Count==2&&originalYouth.All(career.Data.youth.Contains),"midseason youth adds to, not replaces, existing intake");
+                Check(originalYouth.Length==2&&career.NextYouthWeek==5&&career.CanRerollYouth,"opening youth batch and next arrival");
+                for(int i=0;i<4;i++)career.Advance();
+                Check(career.YouthIntakeUsed==3&&career.NewYouthNotice&&career.Data.latestYouth.Count==1&&originalYouth.All(career.Data.youth.Contains),"midseason youth adds to, not replaces, existing intake");
                 var wave=career.Data.latestYouth.ToArray();
                 career.Reroll();
                 Check(!career.CanRerollYouth&&wave.All(i=>!career.Data.youth.Contains(i))&&originalYouth.All(career.Data.youth.Contains),"reroll replaces only the latest wave once");
                 var reload=new NativeCareer(dir);
-                Check(reload.Load(1)&&reload.Data.youthArrivalWeek==3&&reload.Data.latestYouth.SequenceEqual(career.Data.latestYouth),"recruitment state survives reload");
+                Check(reload.Load(1)&&reload.Data.youthArrivalWeek==4&&reload.YouthIntakeUsed==3&&reload.Data.latestYouth.SequenceEqual(career.Data.latestYouth),"recruitment state survives reload");
+
+                for(int i=0;i<5;i++)reload.Advance();
+                Check(reload.YouthIntakeUsed==4&&reload.NextYouthWeek==-1&&reload.Data.youth.Count==4,"full season spread across three batches, reroll never adds a slot");
+                reload.Sign(reload.Data.latestYouth.Single());reload.Hire(3,0);
+                Refuses(()=>reload.Scout(1),"signing a prospect doesn't reopen a season slot");
+                var before=reload.Data.youth.ToArray();
+                reload.Data.academyIntakeYear=0;reload.Save();
+                Check(reload.Load(1)&&reload.YouthIntakeUsed==4&&reload.Data.youth.SequenceEqual(before),"legacy oversize intake preserved without new slots");
+                reload.Data.stage="Offseason";reload.NextSeason();
+                Check(reload.YouthIntakeUsed==2&&reload.NextYouthWeek==5,"next season resets the intake limit");
+                reload.Scout(1);
+                Check(reload.YouthIntakeUsed==3&&reload.NextYouthWeek==10,"scouted signing pathway uses the next scheduled slot");
 
                 career.Fresh(2,2);
                 // Deterministic market valuation: give a specific contracted player's buyer a

@@ -456,8 +456,9 @@ namespace LeagueManager
                 int next=career.NextYouthWeek;
                 var status=Line(content,72);
                 Label(status,next>0?"Next youth arrivals  /  Week "+next:"No more scheduled youth arrivals this season",-1,24,cyan,1);
-                int left=Math.Max(0,career.Benefit(3)-career.Data.scouted);
-                Label(status,"Scout reports: "+left,189,22,muted);
+                int slots=NativeCareer.YouthIntakeCap-career.YouthIntakeUsed;
+                int left=Math.Max(0,Math.Min(slots,career.Benefit(3)-career.Data.scouted));
+                Label(status,career.YouthIntakeUsed+"/"+NativeCareer.YouthIntakeCap+" intake slots  ·  "+left+" scout reports",275,22,muted);
                 for(int r=0;r<5;r++){int role=r;Key(status,NativeCareer.Roles[r],()=>{career.Scout(role);Show(page,false);},85,52,false,left>0&&!career.Busy);}
             }
             if(academy)

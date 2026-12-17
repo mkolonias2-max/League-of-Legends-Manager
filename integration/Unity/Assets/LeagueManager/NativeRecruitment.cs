@@ -241,6 +241,25 @@ namespace LeagueManager
             }
         }
 
+        public const int YouthIntakeCap=4;
+        static readonly int[] YouthWindows={4,9}; // zero-based fixture weeks
+        public int YouthIntakeUsed
+        {
+            get
+            {
+                if(Data.academyIntakeYear==Data.year)return Data.academyIntakeUsed;
+                // Old saves had three opening players and two every third week.
+                // Count arrivals even if already signed, sold or rerolled; never remove a player.
+                int w=Math.Min(Data.week,Math.Max(0,Data.schedule.Count-1));
+                return Math.Min(YouthIntakeCap,3+2*(w/3)+Data.scouted);
+            }
+        }
+        void RecordYouthIntake(int count)
+        {
+            int used=YouthIntakeUsed;
+            Data.academyIntakeYear=Data.year;Data.academyIntakeUsed=used+count;
+        }
+
         void OpenRecruitmentSeason(bool ageProspects)
         {
             if(ageProspects)
@@ -252,21 +271,29 @@ namespace LeagueManager
                     Data.youth.Remove(id);Data.market.Add(id);
                 }
             }
-            Data.rerolled=false;YouthBatch(3,Hash("opening-youth:"+Data.year)%5);
+            Data.academyIntakeYear=Data.year;Data.academyIntakeUsed=0;
+            Data.rerolled=false;YouthBatch(2,Hash("opening-youth:"+Data.year)%5);RecordYouthIntake(2);
         }
 
         void RecruitmentWeek()
         {
-            if(Data.stage!="Regional"||Data.week<=0||Data.week>=Data.schedule.Count||Data.week%3!=0)return;
-            YouthBatch(2,(Data.year+Data.week/3*2)%5);
+            if(Data.stage!="Regional"||Data.week<=0||Data.week>=Data.schedule.Count)return;
+            int window=Array.IndexOf(YouthWindows,Data.week);
+            if(window<0||YouthIntakeUsed>=3+window)return;
+            YouthBatch(1,(Data.year+window*2)%5);RecordYouthIntake(1);
         }
 
         public int NextYouthWeek
         {
             get
             {
-                int next=(Data.week/3+1)*3;
-                return Data.stage=="Regional"&&next<Data.schedule.Count?next+1:-1;
+                if(Data.stage!="Regional")return -1;
+                for(int i=0;i<YouthWindows.Length;i++)
+                {
+                    int next=YouthWindows[i];
+                    if(next>Data.week&&next<Data.schedule.Count&&YouthIntakeUsed<3+i)return next+1;
+                }
+                return -1;
             }
         }
 

@@ -39,6 +39,7 @@ namespace LeagueManager
     {
         public int version=1,year=2026,week,club,cash=620000,plan,serial,scouted;
         public int financeIncome,financeCosts,boardAdvanceYear,boardDebt;
+        public int academyIntakeYear,academyIntakeUsed;
         public int financeRulesVersion,expansionTransitionGrant,financeDebtPayment,financeMatchIncome;
         public uint rng=927381;
         public bool rerolled,regionalTrialistsIntroduced;
@@ -239,13 +240,13 @@ namespace LeagueManager
         }
         public void SetPractice(int plan){Guard();if(plan<0||plan>=PracticePlans.Length)throw new ArgumentOutOfRangeException(nameof(plan));Data.practice=plan;Save();}
         public void Dismiss(int role){Guard();Data.staff.RemoveAll(s=>s.role==role);Save();}
-        public void Scout(int role){Guard();if(Data.scouted>=Benefit(3))throw new InvalidOperationException("No scouting reports remaining");int i=Add(Handle(),role,Roll(65,79)+StaffLevel(3),Roll(17,19),-1);Data.scouted++;Data.players[i].academyScouted=true;Data.youth.Add(i);Data.scoutedIds.Add(i);Save();}
+        public void Scout(int role){Guard();if(Data.scouted>=Benefit(3))throw new InvalidOperationException("No scouting reports remaining");if(YouthIntakeUsed>=YouthIntakeCap)throw new InvalidOperationException("The four-prospect intake is full this season");RecordYouthIntake(1);int i=Add(Handle(),role,Roll(65,79)+StaffLevel(3),Roll(17,19),-1);Data.scouted++;Data.players[i].academyScouted=true;Data.youth.Add(i);Data.scoutedIds.Add(i);Save();}
         void Pay(int n){if(Data.cash<n)throw new InvalidOperationException("Insufficient funds");Data.cash-=n;}
         public int WeeklyPayroll=>Contracted.Sum(i=>Data.players[i].salary)/52+Data.staff.Sum(s=>s.wage);
         public int WeeklyOverhead=>12000-Data.staff.Where(s=>s.profile==2).Sum(s=>Mathf.RoundToInt(s.wage*StaffRatings(s)[4]/260f));
         public int WeeklyCosts=>WeeklyPayroll+Math.Max(4500,WeeklyOverhead);
         public bool IsExpansionClub=>Data.club>=Seed.rows.Length;
-        public int WeeklyLeagueShare=>36000+(IsExpansionClub?11000:Math.Max(0,Seed.rows[Data.club].@base-70)*210);
+        public int WeeklyLeagueShare=>34500+(IsExpansionClub?11000:Math.Max(0,Seed.rows[Data.club].@base-70)*210);
         public int WeeklyExpansionSupport=>!IsExpansionClub?0:Data.year==2026?5000:Data.year==2027?2500:0;
         public int WeeklyBaseIncome=>WeeklyLeagueShare+WeeklyExpansionSupport+Benefit(4)/2;
         int MatchIncome(bool won)=> (won?13000:4000)+Mathf.RoundToInt(Benefit(7)*.38f*(won?1.25f:1)*(1+.05f*StaffLevel(6)));
@@ -440,7 +441,7 @@ namespace LeagueManager
         {
             if(Data.stage!="Offseason")return;ReviewBreakoutSeason();Data.year++;
             foreach(var p in Data.players.Where(p=>p.team>=0)){p.age++;p.years--;if(p.years<=0){p.years=1;if(p.team==Data.club)p.salary=Mathf.RoundToInt(p.salary*1.12f);}if(p.age>29&&Roll(0,99)<35){int k=Roll(0,7);p.ratings[k]=Math.Max(35,p.ratings[k]-1);}}
-            Data.cash+=135000;Market(10);Data.scouted=0;foreach(int i in Data.scoutedIds)Data.players[i].academyScouted=true;Data.scoutedIds.Clear();Schedule();OpenRecruitmentSeason(true);ClubMarketOffseason();Save();
+            Data.cash+=110000;Market(10);Data.scouted=0;foreach(int i in Data.scoutedIds)Data.players[i].academyScouted=true;Data.scoutedIds.Clear();Schedule();OpenRecruitmentSeason(true);ClubMarketOffseason();Save();
         }
     }
     public sealed class NativeDraft

@@ -32,8 +32,11 @@ namespace LeagueManager
                 veteran.age=26;veteran.potential=81;veteran.years=1;
                 veteran.ratings=Enumerable.Repeat(79,14).ToArray();
                 club.bench.RemoveAll(i=>c.Data.players[i].role==p.role); // isolate a potential buyer with a development slot
+                c.Club.tag=Enumerable.Range(0,200).Select(i=>"AMKT"+i)
+                    .First(tag=>NativeCareer.Hash(tag+"/academy-interest/"+c.Data.year+"/4/"+p.id)%100<56);
                 c.Save();
-                for(int w=0;w<6&&!c.AcademyBids(p.id).Any();w++)c.Advance();
+                for(int w=0;w<3;w++){c.Advance();Check(!c.AcademyBids().Any(),"no bids outside scouting windows");}
+                c.Advance();
                 var bid=c.AcademyBids(p.id).Single();
                 Check(bid.buyer==buyer&&bid.fee>70000&&c.NewAcademyBids,"bid comes from the club with a realistic succession path");
                 Check(!c.AcademyBids(weak.id).Any(),"ordinary prospect cannot be cashed in");
