@@ -16,6 +16,7 @@ namespace LeagueManager
         Canvas canvas;RectTransform safe,nav,header,body,content;
         ScrollRect scroll;
         Camera lobby;
+        GameObject lobbyRig;
         Font font;
         Sprite gradient,solid;
         readonly Color bg=new Color(.025f,.045f,.076f),panel=new Color(.054f,.087f,.132f,.98f),
@@ -131,7 +132,7 @@ namespace LeagueManager
             // Animated in-engine architectural backdrop. It is not a baked screenshot.
             var cam=new GameObject("Club atrium camera");cam.transform.SetParent(transform,false);lobby=cam.AddComponent<Camera>();lobby.clearFlags=CameraClearFlags.SolidColor;lobby.backgroundColor=bg;
             lobby.transform.position=new Vector3(0,3.8f,-12);lobby.transform.rotation=Quaternion.Euler(12,0,0);lobby.fieldOfView=51;
-            var rig=new GameObject("Club atrium");rig.transform.SetParent(transform,false);rig.AddComponent<NativeAtrium>().Build();
+            lobbyRig=new GameObject("Club atrium");lobbyRig.transform.SetParent(transform,false);lobbyRig.AddComponent<NativeAtrium>().Build();
         }
         void Clear(Transform p){for(int i=p.childCount-1;i>=0;i--){var o=p.GetChild(i).gameObject;o.SetActive(false);Destroy(o);}}
         void Show(string next,bool reset=true)
@@ -319,11 +320,11 @@ namespace LeagueManager
         }
         void Watch()
         {
-            string packet=career.Prepare();canvas.gameObject.SetActive(false);lobby.gameObject.SetActive(false);watching=true;
+            string packet=career.Prepare();canvas.gameObject.SetActive(false);lobby.gameObject.SetActive(false);lobbyRig.SetActive(false);watching=true;
             var o=new GameObject("Native match director");o.transform.SetParent(transform,false);viewer=o.AddComponent<MatchViewer>();
             viewer.Closed+=CompleteMatch;viewer.Abandoned+=LeaveMatch;viewer.LoadMatch(packet);
         }
-        void LeaveMatch(){if(!watching)return;watching=false;viewer.gameObject.SetActive(false);Destroy(viewer.gameObject);viewer=null;lobby.gameObject.SetActive(true);canvas.gameObject.SetActive(true);Show("Overview");}
+        void LeaveMatch(){if(!watching)return;watching=false;viewer.gameObject.SetActive(false);Destroy(viewer.gameObject);viewer=null;lobby.gameObject.SetActive(true);lobbyRig.SetActive(true);canvas.gameObject.SetActive(true);Show("Overview");}
         void CompleteMatch(){if(!watching)return;try{career.Advance();}catch(Exception e){message=e.Message;Debug.LogException(e);}LeaveMatch();}
     }
 }
