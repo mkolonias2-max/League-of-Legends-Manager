@@ -85,7 +85,7 @@ namespace LeagueManager
         Text Caption(Transform p,string value,int size,Color color,int height=0)
         {var t=Type(p,value,size,color);Layout(t.rectTransform,height>0?height:size+12);return t;}
         static LayoutElement Layout(RectTransform r,float height,float width=-1,float flex=0)
-        {var e=r.gameObject.AddComponent<LayoutElement>();e.preferredHeight=height;e.minHeight=height;if(width>=0){e.preferredWidth=width;e.minWidth=width;}e.flexibleWidth=flex;return e;}
+        {var e=r.gameObject.AddComponent<LayoutElement>();e.preferredHeight=height;e.minHeight=height;if(width>=0){e.preferredWidth=width;e.minWidth=width;}else if(flex>0){e.preferredWidth=0;e.minWidth=0;}e.flexibleWidth=flex;return e;}
         VerticalLayoutGroup Column(RectTransform r,float spacing=12,int padding=0)
         {
             var g=r.gameObject.AddComponent<VerticalLayoutGroup>();g.padding=new RectOffset(padding,padding,padding,padding);g.spacing=spacing;g.childControlHeight=true;g.childControlWidth=true;g.childForceExpandHeight=false;g.childForceExpandWidth=true;return g;
