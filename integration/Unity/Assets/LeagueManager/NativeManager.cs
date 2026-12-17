@@ -24,7 +24,7 @@ namespace LeagueManager
             gold=new Color(.96f,.75f,.39f),cyan=new Color(.28f,.83f,.94f),red=new Color(.98f,.38f,.37f),green=new Color(.32f,.86f,.61f);
         readonly string[] pages={"Overview","Squad","Free agents","Academy","Training","Tactics","Staff","Standings","History"};
         readonly string[] styles={"Vanguard","Fighter","Duelist","Assassin","Control","Poke","Carry","Enchanter"};
-        string page="Saves",message="",region="All",search="";
+        string page="Saves",message="",region="All";
         int slot=1,roleFilter=-1,staffRole=0,draftRole=0,sortMode=0,profileId=-1;
         string customName="",customTag="",customRegion="LCK",importPath="";
         MatchViewer viewer;bool watching;
@@ -137,7 +137,7 @@ namespace LeagueManager
         void Clear(Transform p){for(int i=p.childCount-1;i>=0;i--){var o=p.GetChild(i).gameObject;o.SetActive(false);Destroy(o);}}
         void Show(string next,bool reset=true)
         {
-            page=next;if(reset){profileId=-1;search="";roleFilter=-1;sortMode=0;}
+            page=next;if(reset){profileId=-1;roleFilter=-1;sortMode=0;}
             Clear(safe);
             var wash=Box(safe,"Backdrop wash",new Color(.026f,.044f,.078f,.83f),true);Stretch(wash);
             bool menu=page=="Saves"||page=="Club selection"||page=="Create club";
@@ -178,7 +178,7 @@ namespace LeagueManager
             {
                 int s=i;var d=career.Read(s);var row=Line(content,94);Label(row,"0"+s,76,37,gold);
                 if(d==null){Label(row,"Empty career slot",-1,27,muted,1);Key(row,"New career",()=>{slot=s;Show("Club selection");},215);if(career.Data!=null)Key(row,"Copy here",()=>{career.Copy(s);Show("Overview");},175);}
-                else{var c=d.teams[d.club];Label(row,c.name+"\n"+c.region+"  ·  "+d.year+" / W"+(d.week+1),-1,24,text,1);Label(row,c.wins+" W  /  "+c.losses+" L",200,25,cyan);Key(row,"Continue",()=>{if(career.Load(s))Show("Overview");},180,true);}
+                else{var c=d.teams[d.club];Label(row,c.name+"\n"+c.region+"  ·  "+d.year+" / W"+(d.week+1),-1,24,text,1);Label(row,c.wins+" W  /  "+c.losses+" L",200,25,cyan);Key(row,"Continue",()=>{if(career.Load(s))Show("Overview");},180,accent:true);}
             }
             Field(content,"Import path",importPath,v=>importPath=v);
             var ir=Line(content,64);Label(ir,"Import a Unity-native export into an empty slot",-1,20,muted,1);
@@ -308,7 +308,7 @@ namespace LeagueManager
         {
             var draft=career.Draft();Heading("Draft chamber",career.Club.name+"  vs  "+career.Data.teams[career.Opponent].name);
             var h=Line(content,65);Label(h,draft.Complete?"Draft locked":(draft.Side==0?"YOUR TURN":"OPPONENT TURN")+" · "+(draft.Ban?"BAN":"PICK")+"  "+(draft.Moves.Count+1)+"/20",-1,27,cyan,1);
-            if(!draft.Complete){Key(h,"Auto next",()=>{draft.Auto();Show("Draft",false);},165);Key(h,"Auto finish",()=>{draft.Finish();career.Data.draft=new List<NativeDraftMove>(draft.Moves);career.Save();Show("Draft",false);},175,true);}
+            if(!draft.Complete){Key(h,"Auto next",()=>{draft.Auto();Show("Draft",false);},165);Key(h,"Auto finish",()=>{draft.Finish();career.Data.draft=new List<NativeDraftMove>(draft.Moves);career.Save();Show("Draft",false);},175,accent:true);}
             Key(h,"Reset",()=>{career.ResetDraft();Show("Draft",false);},115);
             for(int role=0;role<5;role++){var row=Line(content,56);Label(row,draft.Picks[0][role]??"—",-1,24,cyan,1);Label(row,NativeCareer.Roles[role],100,22,muted);Label(row,draft.Picks[1][role]??"—",-1,24,red,1);}
             Caption(content,"BANS   "+string.Join(" · ",draft.Moves.Where(m=>m.ban).Select(m=>m.champion)),21,muted,64);
