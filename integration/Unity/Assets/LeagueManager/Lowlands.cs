@@ -86,8 +86,8 @@ namespace LeagueManager
             for(int s=0;s<2;s++)
             {
                 int dir=s==0?1:-1;
-                bool won=frame.kind=="nexus" && frame.side!=s;
-                bool fallen=frame.kind=="nexus" && frame.side==s;
+                bool won=frame.kind=="nexus" && frame.side==s;
+                bool fallen=frame.kind=="nexus" && frame.side!=s;
                 keeps[s].localPosition=bases[s]-Y*(fallen?4.7f*SmoothStep(0,1,(phase-.58f)*3.3f):0);
                 float since=frame.time/60;
                 bool captured=(s==0?frame.dragons[0]+frame.dragons[1]:frame.barons[0]+frame.barons[1])>
