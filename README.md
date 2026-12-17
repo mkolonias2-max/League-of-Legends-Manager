@@ -1,7 +1,19 @@
-# League Manager
+# League Manager — native Unity edition
 
-An offline Android esports management game. Pick one of 60 clubs or build a new club from scratch. Draft from the 116 champions available through Season 3. Manage staff, sign players, develop your team and watch the 3D broadcast.
+This branch is the Unity-only successor to the hybrid League Manager. The earlier complete League Manager revision is preserved at 94202d8673d5310c265a43851638f03ab7890476. The separate snooker build branches are not used by this game.
 
-See [game notes and controls](README_GAME.md). The Android workflow produces League-Manager.apk.
+## Native implementation
+- Unity Canvas management screens, safe-area scaling, touch scrolling and a real-time club atrium.
+- Original 60-club database and 116 Season 3 champion catalog.
+- Five save slots, regional schedules, world playoffs, staff, academy, free agents, custom clubs, contracts, tactical plans, training, manual and automatic draft, and match history.
+- Seeded C# simulation with a shared result packet for instant and watched matches, atomic pending-match checkpoints, and native scene handoff.
+- Existing custom sculpted arena, rigged figures, dragon/Baron, VFX and audio; procedurally forged champion-style equipment. These are original interpretations rather than 116 individually authored Riot models.
 
-The [Unity Android integration](integration/README.md) has its own build workflow. It uses the same game and saved match outcomes as the standard APK. Unity export requires an activated build environment.
+The native edition has its own Android application ID and save schema. Legacy hybrid save import is not implemented; keep the prior installation. Native export/import is currently path-based. This is a new port, not a byte-for-byte reproduction of the old simulation or an assertion of complete gameplay parity.
+
+## Build
+Unity 6000.0.62f1, project directory `integration/Unity`, Android ARM64, IL2CPP, landscape. Cloud pre-build hook `integration/cloud.sh` is a no-op; pre-export method `LeagueManager.AndroidBuild.Configure` creates the native scene and runs editor regression checks. Local batch build method `LeagueManager.AndroidBuild.Build` generates `integration/Unity/Build/League-Manager-Unity.apk`.
+
+The APK postprocessor rejects any Godot library or exported management assets. There is no Java bridge or external management runtime.
+
+The .NET smoke workflow exercises the native simulation, draft, saves and career progression against a minimal portable Unity API shim. Unity editor checks and physical-device graphics/playability testing are separate.

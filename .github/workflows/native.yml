@@ -1,0 +1,24 @@
+name: Native career regression
+on:
+  push:
+    branches: [unity-native]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  native:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+      - name: Check native C# career and simulation
+        env:
+          LM_RESOURCES: ${{ github.workspace }}/integration/Unity/Assets/Resources
+        run: dotnet run --project integration/nativecheck/NativeCheck.csproj
+      - name: Reject hybrid build hooks
+        run: |
+          test ! -f project.godot
+          test ! -d integration/Unity/Host
+          ! grep -q 'ManagementExport.Ensure\|HostInstaller.Install\|AndroidReplay' integration/Unity/Assets/Editor/AndroidBuild.cs integration/Unity/Assets/LeagueManager/MatchViewer.cs
