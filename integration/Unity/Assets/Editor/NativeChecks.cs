@@ -26,7 +26,7 @@ namespace LeagueManager
                 c.Data.draft=d.Moves;c.Save();
                 var json=c.Prepare();var packet=MatchPacket.Parse(json);
                 Check(packet.frames.Length>=26&&packet.frames.Any(x=>x.IsObjective),"native event timeline");
-                Check(packet.laneStats&&packet.frames.Last().players.All(x=>x.laneDeaths<=x.deaths&&(x.role==3||x.laneDeaths==0))&&
+                Check(packet.laneStats&&packet.frames.Last().players.All(x=>x.laneDeaths<=x.deaths&&x.laneDeaths==x.lanePositioning+x.laneCover+x.laneGank+x.laneDuel&&(x.role==3||x.laneDeaths==0))&&
                     packet.frames[14].players[3].laneDeaths==packet.frames.Last().players[3].laneDeaths,"ADC lane deaths exclude fights and post-lane deaths");
                 Check(json==c.Prepare(),"pending result stable");
                 int minute=NativeCareer.CoachingMinutes[0];

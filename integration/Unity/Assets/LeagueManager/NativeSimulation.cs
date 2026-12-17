@@ -46,7 +46,7 @@ namespace LeagueManager
         static double Normal(System.Random r)=>r.NextDouble()+r.NextDouble()+r.NextDouble()+r.NextDouble()-2;
         static int Winner(System.Random r,float diff)=>r.NextDouble()<Mathf.Clamp(1/(1+Mathf.Exp(-diff/13)),.1f,.9f)?0:1;
         static int Gold(Participant[] p,int side){int sum=0;for(int i=side*5;i<side*5+5;i++)sum+=p[i].gold;return sum;}
-        static Participant Copy(Participant p)=>new Participant{id=p.id,role=p.role,name=p.name,champion=p.champion,kills=p.kills,deaths=p.deaths,assists=p.assists,cs=p.cs,wards=p.wards,damage=p.damage,gold=p.gold,laneDeaths=p.laneDeaths};
+        static Participant Copy(Participant p)=>new Participant{id=p.id,role=p.role,name=p.name,champion=p.champion,kills=p.kills,deaths=p.deaths,assists=p.assists,cs=p.cs,wards=p.wards,damage=p.damage,gold=p.gold,laneDeaths=p.laneDeaths,lanePositioning=p.lanePositioning,laneCover=p.laneCover,laneGank=p.laneGank,laneDuel=p.laneDuel};
         static string[][] DraftAutomatically(NativeCareer c,NativePlayer[][] teams,int[] plans,System.Random r)
         {
             var used=new HashSet<string>();var picks=new[]{new string[5],new string[5]};
@@ -149,7 +149,19 @@ namespace LeagueManager
                 {
                     kind=rng.NextDouble()<.48?"gank":"kill";side=Winner(rng,laneDiff+(kind=="gank"?jdiff*.58f:0));
                     headline=Kill(p,teams,rng,side,lane,false,ledger,dead);kills[side]++;
-                    if(minute<15&&lane==2&&ledger[0].target%5==3)p[ledger[0].target].laneDeaths++;
+                    if(minute<15&&lane==2&&ledger[0].target%5==3)
+                    {
+                        int victim=ledger[0].target/5;var adc=p[ledger[0].target];adc.laneDeaths++;
+                        float positioning=Mathf.Max(6,101-Avg(teams[victim][3],9,10,1));
+                        float cover=Mathf.Max(6,101-Avg(teams[victim][4],10,8,1));
+                        float external=kind=="gank"?42+Avg(teams[side][1],9,12)*.30f:0;
+                        float duel=20+(laneDiff*(side==0?1:-1)>8?12:0);
+                        float why=(new System.Random(NativeCareer.Hash(seed+"/adc/"+minute+"/"+victim))).Next(0,10000)/10000f*(positioning+cover+external+duel);
+                        if(why<positioning)adc.lanePositioning++;
+                        else if(why<positioning+cover)adc.laneCover++;
+                        else if(why<positioning+cover+external)adc.laneGank++;
+                        else adc.laneDuel++;
+                    }
                 }
                 else if(minute>=7&&roll<.86)
                 {

@@ -16,7 +16,7 @@ namespace LeagueManager
         public string name,champion;
         public int[] ratings=new int[14];
         public int games,kills,deaths,assists,cs,wards,damage,gold;
-        public int seasonGames,seasonKills,seasonDeaths,seasonAssists,seasonCs,seasonWards,seasonDamage,seasonAdcLaneDeaths,seasonLaneSamples;
+        public int seasonGames,seasonKills,seasonDeaths,seasonAssists,seasonCs,seasonWards,seasonDamage,seasonAdcLaneDeaths,seasonLaneSamples,seasonLaneResponsibility;
         public int Overall { get { float sum=0; for(int i=0;i<ratings.Length;i++)sum+=ratings[i]*(i<8?1f:1.35f);return Mathf.RoundToInt(sum/16.1f); } }
         public string Report => NativeCareer.Projections[Mathf.Clamp(projection,0,3)];
     }
@@ -323,7 +323,9 @@ namespace LeagueManager
                 if(packet.laneStats&&(q.role==3||q.role==4))
                 {
                     p.seasonLaneSamples++;
-                    p.seasonAdcLaneDeaths+=q.role==3?q.laneDeaths:last.players[Array.IndexOf(last.players,q)-1].laneDeaths;
+                    var adc=q.role==3?q:last.players[Array.IndexOf(last.players,q)-1];
+                    p.seasonAdcLaneDeaths+=adc.laneDeaths;
+                    p.seasonLaneResponsibility+=q.role==3?adc.lanePositioning:adc.laneCover;
                 }}
             Data.history.Insert(0,new NativeHistory{year=Data.year,week=Data.week,stage=Data.stage,a=a,b=b,winner=win,minutes=last.time/60,laneStats=packet.laneStats,kills=last.kills,gold=last.gold,players=last.players});
             if(a==Data.club||b==Data.club)Data.financeIncome+=(win==Data.club?13000:4000)+Mathf.RoundToInt(Benefit(7)*.38f*(win==Data.club?1.25f:1)*(1+.05f*StaffLevel(6)));
@@ -371,10 +373,10 @@ namespace LeagueManager
         {
             float k=PerGame(p.seasonKills,p),d=PerGame(p.seasonDeaths,p),a=PerGame(p.seasonAssists,p);
             float farm=PerGame(p.seasonCs,p)/100f,vision=PerGame(p.seasonWards,p)/10f,damage=PerGame(p.seasonDamage,p)/10000f;
-            float adcLaneDeaths=p.seasonAdcLaneDeaths/(float)Math.Max(1,p.seasonLaneSamples);
-            if(p.role==4)return .42f*a+.90f*vision+.25f*damage-.34f*d-.46f*adcLaneDeaths;
+            float ownLaneErrors=p.seasonLaneResponsibility/(float)Math.Max(1,p.seasonLaneSamples);
+            if(p.role==4)return .42f*a+.90f*vision+.25f*damage-.34f*d-.69f*ownLaneErrors;
             if(p.role==1)return .37f*k+.35f*a+.52f*vision+.52f*farm+.25f*damage-.34f*d;
-            if(p.role==3)return .52f*k+.23f*a+.68f*farm+.80f*damage-.41f*d-.34f*adcLaneDeaths;
+            if(p.role==3)return .52f*k+.23f*a+.68f*farm+.80f*damage-.41f*d-.55f*ownLaneErrors;
             return .43f*k+.25f*a+.65f*farm+.59f*damage-.38f*d;
         }
         void ReviewBreakoutSeason()
@@ -400,7 +402,7 @@ namespace LeagueManager
                 }
             }
             foreach(var p in Data.players)
-                p.seasonGames=p.seasonKills=p.seasonDeaths=p.seasonAssists=p.seasonCs=p.seasonWards=p.seasonDamage=p.seasonAdcLaneDeaths=p.seasonLaneSamples=0;
+                p.seasonGames=p.seasonKills=p.seasonDeaths=p.seasonAssists=p.seasonCs=p.seasonWards=p.seasonDamage=p.seasonAdcLaneDeaths=p.seasonLaneSamples=p.seasonLaneResponsibility=0;
         }
         public void NextSeason()
         {

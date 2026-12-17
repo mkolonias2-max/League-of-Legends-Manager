@@ -589,8 +589,12 @@ namespace LeagueManager
         {
             Clear(content);Heading(career.Data.teams[m.a].name+" vs "+career.Data.teams[m.b].name,m.minutes+" minutes · "+m.stage);
             if(m.laneStats&&m.players.Length==10)
-                Caption(content,"ADC DEATHS IN BOT LANE BEFORE 15:00  ·  "+career.Data.teams[m.a].tag+" "+m.players[3].laneDeaths+
-                    "  /  "+career.Data.teams[m.b].tag+" "+m.players[8].laneDeaths,24,cyan,52);
+            {
+                Section(content,"ADC DEATHS IN BOT LANE BEFORE 15:00");
+                foreach(var adc in new[]{m.players[3],m.players[8]})
+                    Caption(content,adc.name+"  ·  "+adc.laneDeaths+" total  |  "+adc.lanePositioning+" positioning  |  "+
+                        adc.laneCover+" missed cover  |  "+adc.laneGank+" jungle pressure  |  "+adc.laneDuel+" outplayed",23,cyan,48);
+            }
             foreach(var p in m.players){var r=Line(content,63);Label(r,NativeCareer.Roles[p.role],80,22,cyan);Label(r,p.name+"  /  "+p.champion,-1,24,text,1);Label(r,p.kills+"/"+p.deaths+"/"+p.assists,115,25,gold);Label(r,p.cs+" CS",105,22,muted);Label(r,p.damage+" DMG",145,22,muted);Label(r,p.wards+" W",90,22,muted);}
         }
         void Draft()
