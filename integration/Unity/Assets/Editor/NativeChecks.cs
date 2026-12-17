@@ -1,0 +1,45 @@
+using System;
+using System.IO;
+using System.Linq;
+using UnityEditor;
+using UnityEngine;
+
+namespace LeagueManager
+{
+    public static class NativeChecks
+    {
+        static void Check(bool v,string message){if(!v)throw new InvalidOperationException("Native career regression: "+message);}
+        [MenuItem("League Manager/Test native career")]
+        public static void Verify()
+        {
+            var dir=Path.Combine(Path.GetTempPath(),"league-native-"+Guid.NewGuid().ToString("N"));
+            try
+            {
+                var c=new NativeCareer(dir);c.Fresh(1,2);
+                Check(c.Data.teams.Count==60&&c.Ready&&c.Data.players.Count>=328,"roster seed");
+                Check(c.Seed.champions.Select(x=>x.name).Distinct().Count()==116,"season 3 champion count");
+                var d=c.Draft();d.Finish();
+                Check(d.Moves.Count==20&&d.Moves.Select(m=>m.champion).Distinct().Count()==20&&d.Picks.All(p=>p.All(x=>!string.IsNullOrEmpty(x))),"draft legality");
+                c.Data.draft=d.Moves;c.Save();
+                var json=c.Prepare();var packet=MatchPacket.Parse(json);
+                Check(packet.frames.Length>=26&&packet.frames.Any(x=>x.IsObjective),"native event timeline");
+                Check(json==c.Prepare(),"pending result stable");
+                int prev=c.Data.week,history=c.Data.history.Count,opp=c.Opponent;
+                var restored=new NativeCareer(dir);Check(restored.Load(1)&&restored.Data.pending==json,"pending recovery");
+                restored.Advance();Check(restored.Data.week==prev+1&&restored.Data.pending==null&&restored.Data.history.Count>history,"weekly settlement");
+                Check(restored.Data.history.Count(h=>h.a==restored.Data.club&&h.b==opp)==1,"one result recorded");
+                restored.Copy(2);Check(restored.Load(1)&&restored.Data.week==prev+1&&restored.Exists(2),"independent slot copy");
+                restored.Hire(3,0);restored.Scout(1);Check(restored.Data.scouted==1,"staff and scout");
+                restored.Export();Check(restored.ImportNative(restored.ExportPath,3),"native export roundtrip");
+                restored.Fresh(4,60,"Test Academy","TST","LCK");
+                Check(!restored.Ready&&restored.Club.roster.All(x=>x==-1),"empty custom club");
+                for(int r=0;r<5;r++)restored.Sign(restored.Data.market.First(i=>restored.Data.players[i].role==r));
+                Check(restored.Ready,"custom recruitment");
+                var m=restored.Prepare();MatchPacket.Parse(m);
+                restored.Advance();Check(restored.Data.week==1,"custom fixture advance");
+                Debug.Log("League Manager native career verified 60 clubs, 116 champions, 20 legal draft moves, native simulation, save recovery, staff, scout, import/export and custom club.");
+            }
+            finally{if(Directory.Exists(dir))Directory.Delete(dir,true);}
+        }
+    }
+}
