@@ -89,7 +89,7 @@ namespace LeagueManager
 
         void Receive(NativePlayer p,RecruitQuote q)
         {
-            Pay(q.fee);p.team=Data.club;p.years=2;p.salary=q.wage;
+            Pay(q.fee);p.team=Data.club;p.transferListed=false;p.extensionRefusedYear=0;p.years=2;p.salary=q.wage;
             if(q.starting)Club.roster[p.role]=p.id;
             else Club.bench.Add(p.id);
         }
@@ -154,6 +154,25 @@ namespace LeagueManager
             Save();
         }
 
+        public IEnumerable<int> TransferListings=>Contracted.Where(i=>Data.players[i].transferListed);
+        public void SetTransferListing(int id,bool listed)
+        {
+            Guard();
+            if(!Contracted.Contains(id))throw new InvalidOperationException("Only a player on your roster can be transfer-listed");
+            Data.players[id].transferListed=listed;
+            // Publish the asking price, never a sale. The manager must accept any resulting bid.
+            Save();
+        }
+
+        public int TransferAskingPrice(int id)
+        {
+            var p=Data.players[id];
+            int price=TransferValue(p)*(Club.roster[p.role]==id?85:75)/100;
+            if(!p.transferListed)return price;
+            bool failedExtension=p.extensionRefusedYear==Data.year;
+            return price*(failedExtension?20:p.years<=1?55:85)/100;
+        }
+
         public RecruitQuote SaleOffer(int id)
         {
             if(id<0||id>=Data.players.Count||Data.players[id].team!=Data.club)
@@ -162,9 +181,11 @@ namespace LeagueManager
             bool starter=Club.roster[p.role]==id;
             if(!starter&&!Club.bench.Contains(id))
                 return new RecruitQuote{source="Transfer market",reason="This player is not on your current roster"};
+            if(p.extensionRefusedYear==Data.year&&!p.transferListed)
+                return new RecruitQuote{source="Transfer market",reason="List the player for interested clubs to make a cut-price bid"};
             int reserve=starter?Club.bench.Where(i=>Data.players[i].role==p.role)
                 .OrderByDescending(i=>Data.players[i].Overall).ThenBy(i=>i).DefaultIfEmpty(-1).First():-1;
-            int price=TransferValue(p)*(starter?85:75)/100;
+            int price=TransferAskingPrice(id);
             // Buyer needs an actual role upgrade and room for the displaced starter.
             // Its spending and payroll ceiling reflects the club's standing, and the
             // player won't drop far below their level just because a starting spot exists.

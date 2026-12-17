@@ -316,6 +316,27 @@ namespace LeagueManager
                 Label(interest,academyOffers+" live offers for academy players",-1,23,cyan,1);
                 Key(interest,"Review bids",()=>{career.SeeAcademyBids();Show("Academy");},181,46,true);
             }
+            WeeklyClubEvent();
+            if(d.clubRetirements!=null&&d.clubRetirements.Count>0)
+            {
+                Section(content,"YOUR CLUB  /  RETIREMENTS");
+                foreach(string retirement in d.clubRetirements.Take(5))Caption(content,retirement,22,gold,37);
+            }
+            if(d.contractDepartures!=null&&d.contractDepartures.Count>0)
+            {
+                Section(content,"OFFSEASON  /  CONTRACT EXPIRIES");
+                foreach(string departure in d.contractDepartures.Take(5))Caption(content,departure,22,muted,37);
+            }
+            if(d.stage=="Offseason")
+            {
+                var expiring=career.Contracted.Where(i=>d.players[i].years<=1).ToArray();
+                if(expiring.Length>0)Section(content,"CONTRACTS EXPIRING BEFORE NEXT SEASON");
+                foreach(int id in expiring)
+                {
+                    var r=Line(content,55);Label(r,d.players[id].name+" · "+NativeCareer.Roles[d.players[id].role],-1,22,text,1);
+                    Key(r,"Review contract",()=>OpenProfile(id),191,47,true);
+                }
+            }
             var fixture=opp<0?null:d.teams[opp];
             var summary=Line(content,109,new Color(.042f,.073f,.116f),4);
             Metric(summary,"RECORD",club.wins+" W   "+club.losses+" L",cyan);
@@ -405,18 +426,56 @@ namespace LeagueManager
             }
         }
         void OpenProfile(int id){reviewAcademyPlayer=-1;saleConfirmId=-1;profileId=id;profileBack=page;Show("Player profile",false);}
+        void WeeklyClubEvent()
+        {
+            var e=career.ClubEvent;
+            if(e==null)return;
+            var options=career.ClubEventOptions();
+            var card=Box(content,"Club event",new Color(.095f,.150f,.218f),true);
+            Layout(card,e.choice>=0?110:172);Column(card,4,12);
+            Section(card,"THIS WEEK  /  "+career.ClubEventTitle());
+            Caption(card,e.choice>=0?"Chose: "+career.ClubEventOptionText(options[e.choice]):career.ClubEventDetail(),22,text,48);
+            if(e.choice>=0)return;
+            var actions=Node(card,"Event choices");Layout(actions,55);Row(actions,8);
+            for(int i=0;i<options.Length;i++)
+            {
+                int choice=i;var o=options[i];
+                bool eligible=!career.Busy&&(o.cash>=0||career.Data.cash>=-o.cash)&&
+                    (o.recovery==0||e.player>=0&&career.Data.players[e.player].team==career.Data.club);
+                Key(actions,career.ClubEventOptionText(o),()=>{career.ResolveClubEvent(choice);Show("Overview",false);},-1,54,false,eligible);
+            }
+        }
         void PlayerRow(int id,string status)
         {
             var p=career.Data.players[id];var r=Line(content,91,panel);
-            Label(r,NativeCareer.Roles[p.role],80,23,cyan);Label(r,p.name+"\n"+p.Report,-1,24,text,1);Label(r,p.Overall.ToString(),78,36,gold);Label(r,p.age+" yrs\n"+p.champion,166,22,muted);Label(r,status=="Free agent"||status=="Prospect"?"$"+career.SigningFee(p).ToString("N0"):status,145,22,muted);
+            Label(r,NativeCareer.Roles[p.role],80,23,cyan);Label(r,p.name+"\n"+p.Report,-1,24,text,1);Label(r,p.Overall.ToString(),78,36,gold);Label(r,p.age+" yrs\n"+p.champion,166,22,muted);string condition=NativeCareer.ConditionText(p);Label(r,status=="Free agent"||status=="Prospect"?"$"+career.SigningFee(p).ToString("N0"):status+(condition.Length>0?"\n"+condition:""),175,21,condition.Length>0?gold:muted);
             Key(r,"Profile",()=>OpenProfile(id),130,55);
             if(status=="Free agent"||status=="Prospect")Key(r,"Sign",()=>{career.Sign(id);message=p.name+" signed";Show(page,false);},125,55,true);
             else if(status=="Reserve")Key(r,"Promote",()=>{career.Promote(id);Show(page,false);},140,55,true);
         }
         void Squad(){Heading("Squad","Starting five · Five reserves · Open a player profile to see transfer bids");foreach(int i in career.Club.roster.Where(x=>x>=0))PlayerRow(i,"Starter");foreach(int i in career.Club.bench)PlayerRow(i,"Reserve");}
-        bool showTransferNews;
+        bool showTransferNews,showTransferListings;
+        void ListedPlayers()
+        {
+            var listed=career.TransferListings.ToArray();
+            Section(content,"YOUR TRANSFER LIST");
+            if(listed.Length==0)Caption(content,"Transfer-list a player from their Squad profile. You decide whether to accept any bid.",22,muted,58);
+            foreach(int id in listed)
+            {
+                var p=career.Data.players[id];var q=career.SaleOffer(id);
+                var r=Line(content,75,panel);
+                Label(r,p.name+" · "+NativeCareer.Roles[p.role],-1,24,text,1);
+                Label(r,q.willing?q.source+" · $"+q.fee.ToString("N0"):"No suitable bid",250,22,q.willing?gold:muted);
+                Key(r,"Review",()=>OpenProfile(id),147,50,true);
+            }
+        }
         void TransferNews()
         {
+            if(career.Data.leagueRetirements!=null&&career.Data.leagueRetirements.Count>0)
+            {
+                Section(content,"LEAGUE  /  RETIREMENTS");
+                foreach(string retirement in career.Data.leagueRetirements)Caption(content,retirement,22,muted,36);
+            }
             Section(content,"RECENT CLUB DEALS");
             var deals=career.Data.clubDeals;
             if(deals==null||deals.Count==0)
@@ -440,8 +499,10 @@ namespace LeagueManager
             if(transfers)
             {
                 var tabs=Line(content,56);
-                Key(tabs,"Available targets",()=>{showTransferNews=false;Show("Transfers",false);},200,46,!showTransferNews);
-                Key(tabs,"League deals",()=>{showTransferNews=true;Show("Transfers",false);},175,46,showTransferNews);
+                Key(tabs,"Available targets",()=>{showTransferNews=false;showTransferListings=false;Show("Transfers",false);},200,46,!showTransferNews&&!showTransferListings);
+                Key(tabs,"League deals",()=>{showTransferNews=true;showTransferListings=false;Show("Transfers",false);},175,46,showTransferNews);
+                Key(tabs,"Your listings ("+career.TransferListings.Count()+")",()=>{showTransferListings=true;showTransferNews=false;Show("Transfers",false);},192,46,showTransferListings);
+                if(showTransferListings){ListedPlayers();return;}
                 if(showTransferNews){TransferNews();return;}
             }
             var row=Line(content,66);Key(row,"All roles",()=>{roleFilter=-1;Show(page,false);},112,50,roleFilter<0);
@@ -532,8 +593,32 @@ namespace LeagueManager
             var top=Line(content,102);Label(top,p.Overall.ToString(),95,48,gold);Label(top,NativeCareer.Trainers[p.trainer],-1,28,cyan,1);Label(top,"$"+p.salary.ToString("N0")+" / year\n"+p.years+" years remaining",320,25,text);
             if(p.team==career.Data.club)
             {
-                Key(top,"Renew",()=>{career.Renew(id);Show("Player profile",false);},130);
+                if(NativeCareer.ConditionPenalty(p)>0)Caption(content,NativeCareer.ConditionText(p)+" · −"+NativeCareer.ConditionPenalty(p)+" effective match rating",23,gold,48);
+                var regular=career.ExtensionOffer(id);var premium=career.ExtensionOffer(id,true);
+                if(regular.wage>0)
+                {
+                    var termsRow=Line(content,58);
+                    Label(termsRow,"EXTEND 1 YEAR · FEE / ANNUAL WAGE",-1,21,cyan,1);
+                    foreach(var offer in new[]{regular,premium})
+                    {
+                        bool extra=offer==premium;
+                        Key(termsRow,"$"+offer.fee.ToString("N0")+" fee / $"+offer.wage.ToString("N0")+" wage",()=>
+                        {
+                            message=career.Renew(id,extra)?p.name+" extended for one year.":p.name+" declined. "+offer.reason+". No fee charged.";
+                            Show("Player profile",false);
+                        },290,50,false,offer.affordable&&!career.Busy);
+                    }
+                }
+                else Caption(content,regular.reason,22,muted,36);
                 if(career.Club.bench.Contains(id))Key(top,"Release",()=>{career.Release(id);Show("Squad");},130);
+                var list=Line(content,58);
+                string listing=p.transferListed?"Listed · asking $"+career.TransferAskingPrice(id).ToString("N0"):
+                    p.extensionRefusedYear==career.Data.year?"Extension rejected · listed bids will be 20% of the normal fee":"Not transfer-listed";
+                Label(list,listing,-1,22,p.transferListed?gold:muted,1);
+                Key(list,p.transferListed?"Remove listing":"List for transfer",()=>
+                {
+                    career.SetTransferListing(id,!p.transferListed);saleConfirmId=-1;Show("Player profile",false);
+                },204,50,false,!career.Busy);
                 var offer=career.SaleOffer(id);
                 var sale=Line(content,86);
                 string terms=offer.source+"  /  $"+offer.fee.ToString("N0")+"\n"+offer.reason;

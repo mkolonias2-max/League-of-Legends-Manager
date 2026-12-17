@@ -14,8 +14,9 @@ namespace LeagueManager
     {
         public int id,role,age,team,potential,projection,trainer,years,salary,focus=-1;
         public string name,champion;
-        public bool regionalTrialist,academyHomegrown,academyScouted;
+        public bool regionalTrialist,academyHomegrown,academyScouted,retired,transferListed;
         public int[] ratings=new int[14];
+        public int fatigueWeeks,injuryWeeks,lastExtensionYear,extensionRefusedYear;
         public int games,kills,deaths,assists,cs,wards,damage,gold;
         public int seasonGames,seasonKills,seasonDeaths,seasonAssists,seasonCs,seasonWards,seasonDamage,seasonAdcLaneDeaths,seasonLaneSamples,seasonLaneResponsibility;
         public int Overall { get { float sum=0; for(int i=0;i<ratings.Length;i++)sum+=ratings[i]*(i<8?1f:1.35f);return Mathf.RoundToInt(sum/16.1f); } }
@@ -45,6 +46,8 @@ namespace LeagueManager
         public bool rerolled,regionalTrialistsIntroduced;
         public int practice,youthArrivalWeek=-1,seenYouthBatch,cohesion,teamActivity,teamActivityStamp;
         public List<int> latestYouth=new List<int>();
+        public NativeClubEvent clubEvent;
+        public int clubEventSeed;
         public List<AcademyRightBid> academyBids=new List<AcademyRightBid>();
         public List<NativeClubDeal> clubDeals=new List<NativeClubDeal>();
         public List<NativeClubTreasury> clubTreasuries=new List<NativeClubTreasury>();
@@ -61,6 +64,7 @@ namespace LeagueManager
         public List<NativePlan> opponentPlans=new List<NativePlan>();
         public List<NativeDraftMove> draft=new List<NativeDraftMove>();
         public List<string> lastTraining=new List<string>(),lastBreakouts=new List<string>();
+        public List<string> clubRetirements=new List<string>(),leagueRetirements=new List<string>(),contractDepartures=new List<string>();
     }
     public sealed partial class NativeCareer
     {
@@ -162,6 +166,7 @@ namespace LeagueManager
             if(index<0||index>Seed.rows.Length)throw new ArgumentException("Club");
             if(custom&&(string.IsNullOrWhiteSpace(customName)||customName.Length>28||string.IsNullOrEmpty(customTag)||customTag.Length<2||customTag.Length>4||!customTag.All(c=>c>='A'&&c<='Z'||c>='0'&&c<='9')||!Regions.Contains(region)||Seed.rows.Any(c=>c.tag==customTag||string.Equals(c.name,customName,StringComparison.OrdinalIgnoreCase))))throw new ArgumentException("Choose a unique club name, 2–4 character tag and region");
             Slot=slot;Data=new NativeSave{club=index,financeRulesVersion=1,cash=custom?420000:560000+Math.Max(0,Seed.rows[index].@base-70)*23000,rng=(uint)Hash(Guid.NewGuid().ToString())};
+            Data.clubEventSeed=(int)Data.rng|1;
             foreach(var row in Seed.rows)
             {
                 var t=new NativeClub{name=row.name,tag=row.tag,region=row.region};
@@ -272,8 +277,8 @@ namespace LeagueManager
         }
         public int SigningFee(NativePlayer p)=>Discount(p.salary/5);
         public void Promote(int id){Guard();if(!Club.bench.Contains(id))throw new InvalidOperationException("Not a reserve");var p=Data.players[id];int old=Club.roster[p.role];Club.bench.Remove(id);if(old>=0)Club.bench.Add(old);Club.roster[p.role]=id;Save();}
-        public void Release(int id){Guard();if(!Club.bench.Contains(id))throw new InvalidOperationException("Move the player to the bench first");var p=Data.players[id];Pay(p.salary*p.years/3);p.team=-1;Club.bench.Remove(id);Data.market.Add(id);Save();}
-        public void Renew(int id){Guard();var p=Data.players[id];if(p.team!=Data.club||p.years>=4)throw new InvalidOperationException("Contract cannot be extended");Pay(Discount(p.salary/10));p.years++;Save();}
+        public void Release(int id){Guard();if(!Club.bench.Contains(id))throw new InvalidOperationException("Move the player to the bench first");var p=Data.players[id];Pay(p.salary*p.years/3);p.team=-1;p.transferListed=false;Club.bench.Remove(id);Data.market.Add(id);Save();}
+
         public int Focus(NativePlayer p)
         {
             if(p.focus>=0&&p.focus<14&&p.ratings[p.focus]<p.potential)return p.focus;
@@ -315,7 +320,7 @@ namespace LeagueManager
         {
             var result=Data.teams[team].roster.Select(i=>i>=0?Data.players[i]:null).ToArray();
             if(result.Any(p=>p==null))throw new InvalidOperationException("Fill all five roles first");
-            if(staff)for(int i=0;i<5;i++){var p=JsonUtility.FromJson<NativePlayer>(JsonUtility.ToJson(result[i]));p.ratings[1]=Math.Min(99,p.ratings[1]+Benefit(0));p.ratings[2]=Math.Min(99,p.ratings[2]+Benefit(0));p.ratings[7]=Math.Min(99,p.ratings[7]+Benefit(6));if(i==1)p.ratings[11]=Math.Min(99,p.ratings[11]+Benefit(2));if(i==4)p.ratings[8]=Math.Min(99,p.ratings[8]+Benefit(2));result[i]=p;}
+            if(staff)for(int i=0;i<5;i++){var p=JsonUtility.FromJson<NativePlayer>(JsonUtility.ToJson(result[i]));p.ratings[1]=Math.Min(99,p.ratings[1]+Benefit(0));p.ratings[2]=Math.Min(99,p.ratings[2]+Benefit(0));p.ratings[7]=Math.Min(99,p.ratings[7]+Benefit(6));if(i==1)p.ratings[11]=Math.Min(99,p.ratings[11]+Benefit(2));if(i==4)p.ratings[8]=Math.Min(99,p.ratings[8]+Benefit(2));int penalty=ConditionPenalty(p);if(penalty>0)for(int k=0;k<p.ratings.Length;k++)p.ratings[k]=Math.Max(1,p.ratings[k]-penalty);result[i]=p;}
             return result;
         }
         public NativeDraft Draft(){if(!Ready||Opponent<0)throw new InvalidOperationException("No playable fixture");return new NativeDraft(this,Lineup(Data.club,true),Lineup(Opponent),ActivePlan,EnemyPlan);}
@@ -375,7 +380,7 @@ namespace LeagueManager
                 else p=NativeSimulation.Play(this,a,b,Hash(a+"/"+Data.week)%7,Hash(b+"/"+Data.week)%7,null,Hash(Data.year+"/"+Data.week+"/"+a+"/"+b));
                 Record(a,b,p);winners.Add(p.winner==0?a:b);
             }
-            Data.pending=null;Data.draft.Clear();Train();
+            Data.pending=null;Data.draft.Clear();Train();ProgressClubConditions();
             Data.financeIncome=WeeklyBaseIncome+Data.financeMatchIncome;
             int costs=WeeklyCosts,surplus=Data.financeIncome-costs;
             int payback=Math.Min(Data.boardDebt,Math.Min(7000,Math.Max(0,Math.Min(surplus,Data.cash+surplus-2*costs))));
@@ -398,7 +403,7 @@ namespace LeagueManager
                 if(winners.Count==1){Data.champions.Add(new NativeChampion{year=Data.year,team=winners[0]});if(winners[0]==Data.club)Data.cash+=250000;Data.stage="Offseason";Data.playoff.Clear();}
                 else Bracket(winners);
             }
-            Save();
+            CheckMidSplitRetirements();OpenClubEvent();Save();
         }
         void Bracket(List<int> ids){Data.playoff.Clear();for(int i=0;i<ids.Count/2;i++)Data.playoff.Add(new NativeFixture(ids[i],ids[ids.Count-1-i]));}
         static float PerGame(int n,NativePlayer p)=>n/(float)Math.Max(1,p.seasonGames);
@@ -440,8 +445,11 @@ namespace LeagueManager
         public void NextSeason()
         {
             if(Data.stage!="Offseason")return;ReviewBreakoutSeason();Data.year++;
-            foreach(var p in Data.players.Where(p=>p.team>=0)){p.age++;p.years--;if(p.years<=0){p.years=1;if(p.team==Data.club)p.salary=Mathf.RoundToInt(p.salary*1.12f);}if(p.age>29&&Roll(0,99)<35){int k=Roll(0,7);p.ratings[k]=Math.Max(35,p.ratings[k]-1);}}
-            Data.cash+=110000;Market(10);Data.scouted=0;foreach(int i in Data.scoutedIds)Data.players[i].academyScouted=true;Data.scoutedIds.Clear();Schedule();OpenRecruitmentSeason(true);ClubMarketOffseason();Save();
+            foreach(var p in Data.players.Where(p=>p.team>=0)){p.age++;p.years--;if(p.team!=Data.club&&p.years<=0)p.years=1;if(p.age>29&&Roll(0,99)<35){int k=Roll(0,7);p.ratings[k]=Math.Max(35,p.ratings[k]-1);}}
+            foreach(int id in Data.market)Data.players[id].age++;
+            ProcessRetirements();
+            ReleaseExpiredContracts();
+            Data.clubEvent=null;foreach(var p in Data.players){p.fatigueWeeks=0;p.injuryWeeks=0;}Data.cash+=110000;Market(10);Data.scouted=0;foreach(int i in Data.scoutedIds)Data.players[i].academyScouted=true;Data.scoutedIds.Clear();Schedule();OpenRecruitmentSeason(true);ClubMarketOffseason();Save();
         }
     }
     public sealed class NativeDraft

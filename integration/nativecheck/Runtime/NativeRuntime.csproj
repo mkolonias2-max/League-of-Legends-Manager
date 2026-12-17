@@ -2,6 +2,7 @@
   <PropertyGroup><TargetFramework>net8.0</TargetFramework><ImplicitUsings>disable</ImplicitUsings><LangVersion>9.0</LangVersion></PropertyGroup>
   <ItemGroup>
     <Compile Include="../../Unity/Assets/LeagueManager/NativeCareer.cs" />
+    <Compile Include="../../Unity/Assets/LeagueManager/NativeClubEvents.cs" />
     <Compile Include="../../Unity/Assets/LeagueManager/NativeRecruitment.cs" />
     <Compile Include="../../Unity/Assets/LeagueManager/NativeAcademyMarket.cs" />
     <Compile Include="../../Unity/Assets/LeagueManager/NativeClubMarket.cs" />
