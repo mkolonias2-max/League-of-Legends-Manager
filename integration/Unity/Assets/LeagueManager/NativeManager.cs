@@ -214,6 +214,28 @@ namespace LeagueManager
                 case "History":History();break;case "Player profile":Profile();break;case "Draft":Draft();break;
             }
             if(page=="Overview"&&career.NewYouthNotice)YouthNotice();
+            else if(page=="Overview"&&career.NewAcademyBids)AcademyBidNotice();
+        }
+        void AcademyBidNotice()
+        {
+            var pending=career.AcademyBids().Where(x=>!x.seen).Take(3).ToArray();
+            if(pending.Length==0)return;
+            var veil=Box(safe,"Academy market overlay",new Color(.01f,.019f,.035f,.86f));Stretch(veil);
+            veil.GetComponent<Image>().raycastTarget=true;
+            var card=Box(veil,"Academy bids",new Color(.067f,.112f,.184f));
+            card.anchorMin=card.anchorMax=new Vector2(.5f,.5f);card.sizeDelta=new Vector2(740,225+pending.Length*63);
+            Column(card,8,23);
+            Caption(card,"ACADEMY TRANSFER INTEREST",33,gold,48);
+            Caption(card,"Other clubs have made offers for your prospects.",24,muted,41);
+            foreach(var q in pending)
+            {
+                var row=Line(card,55,raised);
+                Label(row,career.Data.players[q.player].name,-1,25,text,1);
+                Label(row,career.Data.teams[q.buyer].tag+"  ·  $"+q.fee.ToString("N0"),270,23,cyan);
+            }
+            var actions=Line(card,66,new Color(0,0,0,0),0);
+            Key(actions,"Later",()=>{career.SeeAcademyBids();veil.gameObject.SetActive(false);Destroy(veil.gameObject);},-1,58);
+            Key(actions,"Review in academy",()=>{career.SeeAcademyBids();Show("Academy");},-1,58,true);
         }
         void YouthNotice()
         {
@@ -234,7 +256,7 @@ namespace LeagueManager
                 Label(row,prospect.Report,330,21,muted,1);
             }
             var actions=Line(card,66,new Color(0,0,0,0),0);
-            Key(actions,"Later",()=>{career.SeeYouthNotice();veil.gameObject.SetActive(false);Destroy(veil.gameObject);},-1,58);
+            Key(actions,"Later",()=>{career.SeeYouthNotice();veil.gameObject.SetActive(false);Destroy(veil.gameObject);if(career.NewAcademyBids)AcademyBidNotice();},-1,58);
             Key(actions,"Open academy",()=>{career.SeeYouthNotice();Show("Academy");},-1,58,true);
         }
         void Heading(string title,string subtitle)
@@ -287,6 +309,13 @@ namespace LeagueManager
         void Overview()
         {
             var d=career.Data;var club=career.Club;int opp=career.Opponent;
+            int academyOffers=career.AcademyBids().Count();
+            if(academyOffers>0)
+            {
+                var interest=Line(content,57);
+                Label(interest,academyOffers+" live offers for academy players",-1,23,cyan,1);
+                Key(interest,"Review bids",()=>{career.SeeAcademyBids();Show("Academy");},181,46,true);
+            }
             var fixture=opp<0?null:d.teams[opp];
             var summary=Line(content,109,new Color(.042f,.073f,.116f),4);
             Metric(summary,"RECORD",club.wins+" W   "+club.losses+" L",cyan);
@@ -375,7 +404,7 @@ namespace LeagueManager
                 Metric(compare,NativeCareer.Roles[r]+"  ·  OVR",strengths,col);
             }
         }
-        void OpenProfile(int id){profileId=id;profileBack=page;Show("Player profile",false);}
+        void OpenProfile(int id){reviewAcademyPlayer=-1;saleConfirmId=-1;profileId=id;profileBack=page;Show("Player profile",false);}
         void PlayerRow(int id,string status)
         {
             var p=career.Data.players[id];var r=Line(content,91,panel);
@@ -384,11 +413,37 @@ namespace LeagueManager
             if(status=="Free agent"||status=="Prospect")Key(r,"Sign",()=>{career.Sign(id);message=p.name+" signed";Show(page,false);},125,55,true);
             else if(status=="Reserve")Key(r,"Promote",()=>{career.Promote(id);Show(page,false);},140,55,true);
         }
-        void Squad(){Heading("Squad","Starting five · Five reserves · Contract and individual attributes");foreach(int i in career.Club.roster.Where(x=>x>=0))PlayerRow(i,"Starter");foreach(int i in career.Club.bench)PlayerRow(i,"Reserve");}
+        void Squad(){Heading("Squad","Starting five · Five reserves · Open a player profile to see transfer bids");foreach(int i in career.Club.roster.Where(x=>x>=0))PlayerRow(i,"Starter");foreach(int i in career.Club.bench)PlayerRow(i,"Reserve");}
+        bool showTransferNews;
+        void TransferNews()
+        {
+            Section(content,"RECENT CLUB DEALS");
+            var deals=career.Data.clubDeals;
+            if(deals==null||deals.Count==0)
+            {
+                Caption(content,"No deals yet. CPU clubs review their squads at regional transfer windows and between seasons.",23,muted,58);
+                return;
+            }
+            foreach(var d in deals.Take(12))
+            {
+                var player=career.Data.players[d.player];
+                var row=Line(content,81,panel);
+                Label(row,d.year+" · W"+(d.week+1),125,22,muted);
+                Label(row,player.name+" · "+NativeCareer.Roles[d.role]+"   /   "+career.Data.teams[d.seller].tag+" → "+career.Data.teams[d.buyer].tag+" "+(char)10+d.reason,-1,22,text,1);
+                Label(row,"$"+d.fee.ToString("N0"),170,24,gold);
+            }
+        }
         void Market(bool academy,bool transfers=false)
         {
             Heading(academy?"Academy and scouting":transfers?"Transfer market":"Free-agent market",
-                academy?"Track new youth arrivals and shortlist imperfect projections.":transfers?"Recruit contracted players from other clubs. Transfer fees and wages are separate.":"Recruit unattached players by role, current ability, and contract cost.");
+                academy?"Develop your prospects or sell their rights to a club with a plan for them.":transfers?"Recruit contracted players from other clubs. Transfer fees and wages are separate.":"Recruit unattached players by role, current ability, and contract cost.");
+            if(transfers)
+            {
+                var tabs=Line(content,56);
+                Key(tabs,"Available targets",()=>{showTransferNews=false;Show("Transfers",false);},200,46,!showTransferNews);
+                Key(tabs,"League deals",()=>{showTransferNews=true;Show("Transfers",false);},175,46,showTransferNews);
+                if(showTransferNews){TransferNews();return;}
+            }
             var row=Line(content,66);Key(row,"All roles",()=>{roleFilter=-1;Show(page,false);},112,50,roleFilter<0);
             for(int r=0;r<5;r++){int role=r;Key(row,NativeCareer.Roles[r],()=>{roleFilter=role;Show(page,false);},92,50,roleFilter==r);}
             Key(row,sortMode==0?"Overall ↓":sortMode==1?"Age ↑":"Fee ↑",()=>{sortMode=(sortMode+1)%3;Show(page,false);},152,50);
@@ -404,6 +459,11 @@ namespace LeagueManager
                 int left=Math.Max(0,career.Benefit(3)-career.Data.scouted);
                 Label(status,"Scout reports: "+left,189,22,muted);
                 for(int r=0;r<5;r++){int role=r;Key(status,NativeCareer.Roles[r],()=>{career.Scout(role);Show(page,false);},85,52,false,left>0&&!career.Busy);}
+            }
+            if(academy)
+            {
+                var bids=career.AcademyBids().ToArray();
+                if(bids.Length>0)Caption(content,bids.Length+" academy rights bids. Open the prospect’s profile to review the offers.",23,cyan,49);
             }
             var ids=(transfers?career.TransferTargets(roleFilter):academy?(IEnumerable<int>)career.Data.youth:career.Data.market)
                 .Where(i=>roleFilter<0||career.Data.players[i].role==roleFilter);
@@ -429,12 +489,40 @@ namespace LeagueManager
             Label(r,p.Overall.ToString(),65,29,gold);
             Label(r,"Fee  $"+q.fee.ToString("N0")+"\n$"+(q.willing?q.wage:premium.willing?premium.wage:q.wage).ToString("N0")+" / year",180,20,muted);
             string blocked=!q.starting&&career.Club.bench.Count>=5?"Bench full":"Over budget";
-            string state=q.willing?(q.affordable?(q.starting?"Starter":"Reserve"):blocked):premium.willing?(premium.affordable?"Premium only":blocked):"Not interested";
+            int bids=academy?career.AcademyBids(id).Count():0;
+            string state=bids>0?bids+" rights bid"+(bids==1?"":"s"):q.willing?(q.affordable?(q.starting?"Starter":"Reserve"):blocked):premium.willing?(premium.affordable?"Premium only":blocked):q.reason.StartsWith("Current club")?"Club won’t sell":"Not interested";
             Label(r,state,142,20,q.willing?cyan:muted);
             Key(r,"Profile",()=>OpenProfile(id),104,54);
             bool premiumOnly=!q.willing&&premium.willing;
             if(q.willing||premiumOnly)
                 Key(r,premiumOnly?"+25% wage":transfer?"Buy":"Sign",()=>{if(transfer)career.BuyTransfer(id,premiumOnly);else career.Sign(id,premiumOnly);message=p.name+" signed";Show(page,false);},136,54,true,(premiumOnly?premium.affordable:q.affordable)&&!career.Busy);
+        }
+        int saleConfirmId=-1;
+        string saleConfirmTerms="";
+        int reviewAcademyPlayer=-1,reviewAcademyBuyer=-1;
+        void AcademyBidTerms(int id)
+        {
+            var bids=career.AcademyBids(id).ToArray();
+            if(bids.Length==0)return;
+            Section(content,"ACADEMY RIGHTS OFFERS");
+            foreach(var offer in bids)
+            {
+                bool review=reviewAcademyPlayer==id&&reviewAcademyBuyer==offer.buyer;
+                var row=Line(content,83,raised);
+                var club=career.Data.teams[offer.buyer];
+                string until="Week "+(offer.closes%1000+1);
+                Label(row,club.name+" · $"+offer.fee.ToString("N0")+"\n"+offer.reason+" · expires "+until,-1,22,text,1);
+                if(review)
+                {
+                    Key(row,"Keep prospect",()=>{reviewAcademyPlayer=-1;Show("Player profile",false);},151,52);
+                    Key(row,"Confirm rights sale",()=>{
+                        career.SellAcademyRights(id,offer.buyer);reviewAcademyPlayer=-1;
+                        message="Academy rights sold to "+club.tag+"  ·  +$"+offer.fee.ToString("N0");
+                        Show("Academy");
+                    },219,54,true,!career.Busy);
+                }
+                else Key(row,"Review sale",()=>{reviewAcademyPlayer=id;reviewAcademyBuyer=offer.buyer;Show("Player profile",false);},156,53,true,!career.Busy);
+            }
         }
         void Profile()
         {
@@ -446,9 +534,22 @@ namespace LeagueManager
                 Key(top,"Renew",()=>{career.Renew(id);Show("Player profile",false);},130);
                 if(career.Club.bench.Contains(id))Key(top,"Release",()=>{career.Release(id);Show("Squad");},130);
                 var offer=career.SaleOffer(id);
-                var sale=Line(content,76);Label(sale,offer.willing?"Transfer bid · "+offer.source+"  /  $"+offer.fee.ToString("N0"):"Transfer bid · "+offer.reason,-1,23,muted,1);
-                if(offer.willing)Key(sale,"Sell player",()=>{career.SellTransfer(id);message=p.name+" transferred";Show("Squad");},178,53,true,!career.Busy);
+                var sale=Line(content,86);
+                string terms=offer.source+"  /  $"+offer.fee.ToString("N0")+"\n"+offer.reason;
+                bool confirming=saleConfirmId==id&&saleConfirmTerms==terms;
+                Label(sale,offer.willing?"Transfer bid · "+terms:"Transfer bid · "+offer.reason,-1,22,offer.leavesVacancy?gold:muted,1);
+                if(offer.willing&&!confirming)Key(sale,"Review sale",()=>{saleConfirmId=id;saleConfirmTerms=terms;Show("Player profile",false);},170,53,true,!career.Busy);
+                if(offer.willing&&confirming)
+                {
+                    Key(sale,"Cancel",()=>{saleConfirmId=-1;Show("Player profile",false);},110,53);
+                    Key(sale,offer.leavesVacancy?"Sell, leave vacancy":"Confirm sale",()=>
+                    {
+                        career.SellTransfer(id,offer.leavesVacancy);saleConfirmId=-1;
+                        message=p.name+" transferred for $"+offer.fee.ToString("N0")+". "+offer.reason;Show("Squad");
+                    },220,53,true,!career.Busy);
+                }
             }
+            if(career.Data.youth.Contains(id))AcademyBidTerms(id);
             if(p.team==career.Data.club||p.team<0)
             {
                 string newName=p.name;Field(content,"Nickname",p.name,v=>newName=v,16);

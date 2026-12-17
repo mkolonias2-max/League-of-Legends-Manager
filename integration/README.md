@@ -27,6 +27,18 @@ details. The terrain minimap is painted from the actual arena geometry, not an
 unregistered image. Rebuild the original packs with `python integration/art/forge.py`,
 then the map with `python integration/art/render_map.py` (Pillow).
 
+## 1.1.2
+The expansion finance pass provides guaranteed league distributions, a weekly
+cash forecast, and one-time catch-up funding for qualifying older saves. Loan
+repayments require a surplus. Payroll and transfer fees still matter.
+
+Academy rights offers name the buying club, its development plan and a fee.
+Active players can be offered without benching; review any lineup vacancy
+before confirming. Club purchases require credible seller cover. CPU clubs
+trade with each other at regional windows and in the off-season, based on
+position, player interest, depth and real AI transfer budgets. See Transfers →
+League deals for completed moves.
+
 ## Build
 Unity 6000.0.62f1, project directory `integration/Unity`, Android ARM64, IL2CPP, landscape. Cloud pre-build hook `integration/cloud.sh` is a no-op; pre-export method `LeagueManager.AndroidBuild.Configure` creates the native scene and runs editor regression checks. Local batch build method `LeagueManager.AndroidBuild.Build` generates `integration/Unity/Build/League-Manager-Unity.apk`.
 

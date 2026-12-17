@@ -14,6 +14,8 @@ namespace LeagueManager
         {
             NativeRecruitmentChecks.Verify();
             NativeFinanceChecks.Verify();
+            NativeAcademyMarketChecks.Verify();
+            NativeClubMarketChecks.Verify();
             var dir=Path.Combine(Path.GetTempPath(),"league-native-"+Guid.NewGuid().ToString("N"));
             try
             {

@@ -3,6 +3,8 @@
   <ItemGroup>
     <Compile Include="../../Unity/Assets/LeagueManager/NativeCareer.cs" />
     <Compile Include="../../Unity/Assets/LeagueManager/NativeRecruitment.cs" />
+    <Compile Include="../../Unity/Assets/LeagueManager/NativeAcademyMarket.cs" />
+    <Compile Include="../../Unity/Assets/LeagueManager/NativeClubMarket.cs" />
     <Compile Include="../../Unity/Assets/LeagueManager/NativeSimulation.cs" />
     <Compile Include="../../Unity/Assets/LeagueManager/MatchPacket.cs" />
   </ItemGroup>

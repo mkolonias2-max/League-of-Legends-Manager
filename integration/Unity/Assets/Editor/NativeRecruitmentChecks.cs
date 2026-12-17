@@ -76,7 +76,10 @@ namespace LeagueManager
                 var sellingClub=career.Data.teams[seller];
                 int id=sellingClub.roster[0];
                 var contracted=career.Data.players[id];
-                contracted.ratings=Enumerable.Repeat(76,14).ToArray();contracted.salary=200000;
+                contracted.ratings=Enumerable.Repeat(76,14).ToArray();contracted.salary=200000;contracted.years=1;
+                // Give the selling club a real succession option; no generated cover.
+                int cover=career.Data.market.First(i=>career.Data.players[i].role==0);
+                career.Data.players[cover].ratings=Enumerable.Repeat(71,14).ToArray();career.Data.players[cover].salary=180000;
                 int ownStarter=career.Club.roster[0];
                 career.Data.players[ownStarter].ratings=Enumerable.Repeat(63,14).ToArray();
                 cash=career.Data.cash;
@@ -94,6 +97,39 @@ namespace LeagueManager
                 career.SellTransfer(id);
                 Check(!career.Club.bench.Contains(id)&&career.Data.cash==cash+bid.fee&&contracted.team==bid.club,"sale credits fee and transfers contract");
                 Check(career.Data.teams[bid.club].roster[0]==id&&career.Data.teams[bid.club].bench.Contains(displaced),"buyer retains its displaced player as a reserve");
+                career.Fresh(3,2);
+                // Offer one qualified buyer per role while preserving its full roster.
+                int target=Enumerable.Range(0,career.Data.teams.Count)
+                    .First(i=>i!=career.Data.club&&career.Data.teams[i].region==career.Club.region);
+                var targetClub=career.Data.teams[target];
+                for(int r=0;r<3;r++)
+                {
+                    int starter=career.Club.roster[r];
+                    career.Data.players[starter].ratings=Enumerable.Repeat(76,14).ToArray();
+                    career.Data.players[starter].salary=225000;
+                    career.Data.players[targetClub.roster[r]].ratings=Enumerable.Repeat(66,14).ToArray();
+                }
+                int backup=career.Data.market.First(i=>career.Data.players[i].role==0&&career.RecruitmentOffer(i).willing&&career.RecruitmentOffer(i).affordable);
+                career.Sign(backup);
+                int immediate=career.Club.roster[0];
+                var starterBid=career.SaleOffer(immediate);
+                Check(starterBid.willing&&starterBid.sellingStarter&&starterBid.replacementId==backup&&!starterBid.leavesVacancy,"bid previews automatic same-role cover");
+                career.SellTransfer(immediate);
+                Check(career.Ready&&career.Club.roster[0]==backup&&!career.Club.bench.Contains(backup),"starter sale promotes the reserve and keeps lineup viable");
+
+                int uncovered=career.Club.roster[1];cash=career.Data.cash;
+                var uncoveredBid=career.SaleOffer(uncovered);
+                Check(uncoveredBid.willing&&uncoveredBid.leavesVacancy&&uncoveredBid.replacementId==-1,"uncovered vacancy disclosed");
+                Refuses(()=>career.SellTransfer(uncovered),"uncovered starter sale without explicit confirmation");
+                Check(career.Data.cash==cash&&career.Club.roster[1]==uncovered,"unconfirmed sale has no side effects");
+                career.SellTransfer(uncovered,true);
+                Check(!career.Ready&&career.Club.roster[1]==-1&&career.Data.cash==cash+uncoveredBid.fee,"confirmed vacancy credits fee and leaves role open");
+                Refuses(()=>career.Draft(),"starting draft with a vacant role");
+                Refuses(()=>career.Advance(),"advancing with a vacant role");
+
+                int unrealistic=career.Club.roster[2];
+                career.Data.players[unrealistic].salary=3000000;
+                Check(!career.SaleOffer(unrealistic).willing,"no interested club invents wage capacity");
                 Debug.Log("League Manager recruitment verified ambition, custom viability, rolling intake, save persistence, and roster-safe cash transfers in both directions.");
             }
             finally{if(Directory.Exists(dir))Directory.Delete(dir,true);}

@@ -5,6 +5,8 @@
     <ProjectReference Include="Runtime/NativeRuntime.csproj" />
     <Compile Include="../Unity/Assets/Editor/NativeChecks.cs" />
     <Compile Include="../Unity/Assets/Editor/NativeFinanceChecks.cs" />
+    <Compile Include="../Unity/Assets/Editor/NativeAcademyMarketChecks.cs" />
+    <Compile Include="../Unity/Assets/Editor/NativeClubMarketChecks.cs" />
     <Compile Include="../Unity/Assets/Editor/NativeRecruitmentChecks.cs" />
   </ItemGroup>
 </Project>

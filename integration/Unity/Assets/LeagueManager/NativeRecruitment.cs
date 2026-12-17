@@ -7,8 +7,8 @@ namespace LeagueManager
 {
     public sealed class RecruitQuote
     {
-        public int fee, wage, club=-1;
-        public bool willing, affordable, starting;
+        public int fee, wage, club=-1, replacementId=-1;
+        public bool willing, affordable, starting, sellingStarter, leavesVacancy;
         public string source, reason;
     }
 
@@ -54,13 +54,19 @@ namespace LeagueManager
                 int sellerIsStarter=Data.teams[p.team].roster[p.role]==p.id?1:0;
                 ambition=Math.Max(ambition,sellerLevel-(sellerIsStarter==1?4:14));
             }
+            if(transfer&&Data.teams[p.team].region!=Club.region)ambition+=4;
             int pull=Reputation+(positionOpen?7:projectedStarter?4:-5)+(premium?6:0);
             // The local tier keeps five-role custom starts viable without making stars easy.
             bool regionalTrial=!transfer&&p.regionalTrialist&&Data.club>=Seed.rows.Length&&
                 p.Overall<=76&&projectedStarter;
             bool local=!transfer&&p.Overall<=69&&positionOpen;
             q.willing=academy||local||regionalTrial||pull>=ambition;
-            if(q.willing)
+            bool hasCover=!transfer||Data.teams[p.team].roster[p.role]!=id||SellerCover(p,fee)>=0;
+            if(!hasCover)
+            {
+                q.willing=false;q.reason="Current club will not sell without credible cover for this role";
+            }
+            else if(q.willing)
                 q.reason=!positionOpen&&Club.bench.Count>=5?"Five-player bench full":
                     !q.affordable?"Not enough cash for the fee":
                     academy?"Eager to join the academy pathway":regionalTrial?"Regional trialist: wants a path to the starting five":local?"Wants a first-team opportunity":
@@ -105,6 +111,19 @@ namespace LeagueManager
                 .Distinct().OrderBy(id=>Data.players[id].Overall).ThenBy(id=>id);
         }
 
+        int SellerCover(NativePlayer departing,int fee)
+        {
+            int reserve=Data.teams[departing.team].bench.Where(k=>Data.players[k].role==departing.role)
+                .OrderByDescending(k=>Data.players[k].Overall).DefaultIfEmpty(-1).First();
+            if(reserve>=0&&Data.players[reserve].Overall+8>=departing.Overall)return reserve;
+            if(departing.years>2&&fee<450000)return -1;
+            return Data.market.Where(k=>{
+                var p=Data.players[k];
+                return p.team<0&&!p.regionalTrialist&&p.role==departing.role&&p.Overall+7>=departing.Overall&&
+                    p.Overall<=ClubPull(departing.team)+10&&p.salary<=departing.salary*6/5&&p.salary/5<=fee/3;
+            }).OrderByDescending(k=>Data.players[k].Overall).DefaultIfEmpty(-1).First();
+        }
+
         public void BuyTransfer(int id,bool premium=false)
         {
             Guard();
@@ -116,44 +135,75 @@ namespace LeagueManager
             if(!isStarter&&!seller.bench.Contains(id))throw new InvalidOperationException("Player unavailable");
             var q=RecruitmentOffer(id,premium);
             if(!q.willing||!q.affordable)throw new InvalidOperationException(q.reason);
+            int sellerId=p.team,coverFee=0;
             if(isStarter)
             {
-                int replacement=seller.bench.Where(k=>Data.players[k].role==p.role).OrderByDescending(k=>Data.players[k].Overall).DefaultIfEmpty(-1).First();
-                if(replacement>=0)seller.bench.Remove(replacement);
-                else
+                int replacement=SellerCover(p,q.fee);
+                if(replacement<0)throw new InvalidOperationException("The selling club has no replacement");
+                if(!seller.bench.Remove(replacement))
                 {
-                    float baseStrength=(float)seller.roster.Where(k=>k>=0&&k!=id).Select(k=>Data.players[k].Overall).DefaultIfEmpty(70).Average();
-                    int level=Mathf.Clamp(Mathf.RoundToInt(baseStrength)-Roll(4,8),60,81);
-                    replacement=Add(Handle(),p.role,level,Roll(19,23),p.team);
+                    var cover=Data.players[replacement];
+                    coverFee=cover.salary/5;cover.team=sellerId;cover.years=2;Data.market.Remove(replacement);
                 }
                 seller.roster[p.role]=replacement;
             }
             else seller.bench.Remove(id);
-            Receive(p,q);Save();
+            Receive(p,q);ApplyClubFunds(sellerId,q.fee-coverFee);
+            AddClubDeal(new NativeClubDeal{player=id,buyer=Data.club,seller=sellerId,year=Data.year,week=Data.week,
+                fee=q.fee,wage=q.wage,role=p.role,reason=isStarter?"Selling club lined up cover":"Reserve transfer"});
+            Save();
         }
 
         public RecruitQuote SaleOffer(int id)
         {
-            if(id<0||id>=Data.players.Count||!Club.bench.Contains(id))
-                return new RecruitQuote{source="Transfer market",reason="Move this player to the bench to solicit bids"};
+            if(id<0||id>=Data.players.Count||Data.players[id].team!=Data.club)
+                return new RecruitQuote{source="Transfer market",reason="Only your contracted players can be offered"};
             var p=Data.players[id];
+            bool starter=Club.roster[p.role]==id;
+            if(!starter&&!Club.bench.Contains(id))
+                return new RecruitQuote{source="Transfer market",reason="This player is not on your current roster"};
+            int reserve=starter?Club.bench.Where(i=>Data.players[i].role==p.role)
+                .OrderByDescending(i=>Data.players[i].Overall).ThenBy(i=>i).DefaultIfEmpty(-1).First():-1;
+            int price=TransferValue(p)*(starter?85:75)/100;
+            // Buyer needs an actual role upgrade and room for the displaced starter.
+            // Its spending and payroll ceiling reflects the club's standing, and the
+            // player won't drop far below their level just because a starting spot exists.
             var buyer=Data.teams.Select((t,i)=>new{t,i})
-                .Where(v=>v.i!=Data.club&&v.t.bench.Count<5&&v.t.region==Club.region&&v.t.roster[p.role]>=0&&Data.players[v.t.roster[p.role]].Overall+2<=p.Overall)
-                .OrderBy(v=>p.Overall-Data.players[v.t.roster[p.role]].Overall)
+                .Where(v=>v.i!=Data.club&&v.i<Seed.rows.Length&&v.t.bench.Count<5&&v.t.roster[p.role]>=0)
+                .Select(v=>new{v.t,v.i,local=v.t.region==Club.region,
+                    gain=p.Overall-Data.players[v.t.roster[p.role]].Overall,level=ClubPull(v.i)})
+                .Where(v=>v.gain>=(v.local?2:6)&&(v.local||v.level>=Reputation-3)&&
+                    v.level+8>=p.Overall&&price<=230000+Math.Max(0,v.level-68)*56500&&
+                    p.salary<=Math.Max(150000,(v.level+8)*(v.level+8)*45)&&ClubCanBuy(v.i,price,p.salary))
+                .OrderBy(v=>v.local?0:1).ThenBy(v=>v.gain)
                 .ThenBy(v=>Hash("bid:"+Data.year+":"+Data.week+":"+id+":"+v.i)).FirstOrDefault();
-            if(buyer==null)return new RecruitQuote{source="Transfer market",reason="No regional club is seeking an upgrade at this position"};
-            return new RecruitQuote{fee=TransferValue(p)*3/4,wage=p.salary,club=buyer.i,
-                source=buyer.t.name,reason="Guaranteed starting role at buying club",willing=true,affordable=true,starting=true};
+            if(buyer==null)return new RecruitQuote{source="Transfer market",reason="No club has the need, budget and player fit for this deal"};
+            string impact=!starter?"Starting five unchanged":reserve>=0
+                ?Data.players[reserve].name+" takes the "+Roles[p.role]+" starting spot"
+                :Roles[p.role]+" will be vacant. Fill the slot before playing.";
+            return new RecruitQuote{fee=price,wage=p.salary,club=buyer.i,
+                source=buyer.t.name,reason=impact,willing=true,affordable=true,starting=true,
+                sellingStarter=starter,replacementId=reserve,leavesVacancy=starter&&reserve<0};
         }
 
-        public void SellTransfer(int id)
+        public void SellTransfer(int id,bool acceptVacancy=false)
         {
             Guard();
             var q=SaleOffer(id);
             if(!q.willing)throw new InvalidOperationException(q.reason);
+            if(q.leavesVacancy&&!acceptVacancy)throw new InvalidOperationException(q.reason);
             var p=Data.players[id];var buyer=Data.teams[q.club];int old=buyer.roster[p.role];
-            Club.bench.Remove(id);buyer.bench.Add(old);buyer.roster[p.role]=id;
-            p.team=q.club;p.years=2;Data.cash+=q.fee;Save();
+            if(q.sellingStarter)
+            {
+                if(q.replacementId>=0)Club.bench.Remove(q.replacementId);
+                Club.roster[p.role]=q.replacementId;
+            }
+            else Club.bench.Remove(id);
+            buyer.bench.Add(old);buyer.roster[p.role]=id;
+            p.team=q.club;p.years=2;Data.cash+=q.fee;ApplyClubFunds(q.club,-q.fee);
+            AddClubDeal(new NativeClubDeal{player=id,buyer=q.club,seller=Data.club,year=Data.year,week=Data.week,
+                fee=q.fee,wage=p.salary,role=p.role,upgrade=p.Overall-Data.players[old].Overall,reason="Starting role at "+buyer.tag});
+            Save();
         }
 
         bool SeedLocalFreeAgents()
@@ -187,7 +237,7 @@ namespace LeagueManager
             {
                 int level=Roll(0,99)<16?Roll(75,84):Roll(60,73);
                 int id=Add(Handle(),(startRole+i)%5,level,Roll(17,19),-1);
-                Data.youth.Add(id);Data.latestYouth.Add(id);
+                Data.players[id].academyHomegrown=true;Data.youth.Add(id);Data.latestYouth.Add(id);
             }
         }
 
