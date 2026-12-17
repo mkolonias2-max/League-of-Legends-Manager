@@ -50,6 +50,10 @@ namespace LeagueManager
             }
         }
 
+        public void Equip(WorldArt art,string champion,int style,Color team,Color element)
+        {
+            if(!beast)NativeRelics.Equip(art,forearms[1],forearms[0],head,champion,style,team,element);
+        }
         public void Act(Vector3 spot,Vector3 toward,float t,float run,float windup,float strike,
                         float hurt,float fall,float size)
         {
