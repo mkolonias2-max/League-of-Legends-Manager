@@ -9,7 +9,7 @@ namespace LeagueManager
     // 10 is the neutral objective. Only the management app can settle a match.
     [Serializable] public sealed class Participant
     {
-        public int id, role, kills, deaths, assists, gold, cs, damage, wards;
+        public int id, role, kills, deaths, assists, gold, cs, damage, wards, laneDeaths;
         public string name, champion;
     }
 
@@ -45,6 +45,7 @@ namespace LeagueManager
     [Serializable] public sealed class MatchPacket
     {
         public int format, winner, coachingVersion, coachFirst, coachSecond;
+        public bool laneStats;
         public string[] teams;
         public Snapshot[] frames;
 

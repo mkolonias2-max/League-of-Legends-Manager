@@ -26,6 +26,8 @@ namespace LeagueManager
                 c.Data.draft=d.Moves;c.Save();
                 var json=c.Prepare();var packet=MatchPacket.Parse(json);
                 Check(packet.frames.Length>=26&&packet.frames.Any(x=>x.IsObjective),"native event timeline");
+                Check(packet.laneStats&&packet.frames.Last().players.All(x=>x.laneDeaths<=x.deaths&&(x.role==3||x.laneDeaths==0))&&
+                    packet.frames[14].players[3].laneDeaths==packet.frames.Last().players[3].laneDeaths,"ADC lane deaths exclude fights and post-lane deaths");
                 Check(json==c.Prepare(),"pending result stable");
                 int minute=NativeCareer.CoachingMinutes[0];
                 var coached=MatchPacket.Parse(c.CoachMatch(minute,2));
@@ -52,6 +54,12 @@ namespace LeagueManager
                 Check(restored.Ready,"custom recruitment");
                 var m=restored.Prepare();MatchPacket.Parse(m);
                 restored.Advance();Check(restored.Data.week==1,"custom fixture advance");
+                var player=restored.Data.players[restored.Club.roster[4]];
+                player.ratings=Enumerable.Repeat(68,14).ToArray();player.potential=77;player.age=21;
+                foreach(var support in restored.Data.players.Where(x=>x.role==4)){support.seasonGames=10;support.seasonWards=210;support.seasonAssists=45;}
+                player.seasonAssists=112;player.seasonWards=530;
+                restored.Data.stage="Offseason";restored.NextSeason();
+                Check(player.potential>77&&player.seasonGames==0&&restored.Data.lastBreakouts.Any(x=>x.StartsWith(player.name)),"support breakout raises potential and resets season counters");
                 Debug.Log("League Manager native career verified 60 clubs, 116 champions, 20 legal draft moves, native simulation, save recovery, staff, scout, import/export and custom club.");
             }
             finally{if(Directory.Exists(dir))Directory.Delete(dir,true);}

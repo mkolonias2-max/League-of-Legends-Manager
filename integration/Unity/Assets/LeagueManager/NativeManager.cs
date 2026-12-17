@@ -457,6 +457,11 @@ namespace LeagueManager
         void Training()
         {
             Heading("Development centre","Automatic weekly training, with optional individual focus");
+            if(career.Data.lastBreakouts!=null&&career.Data.lastBreakouts.Count>0)
+            {
+                Section(content,"BREAKOUT SEASONS");
+                foreach(var report in career.Data.lastBreakouts)Caption(content,report,23,gold,37);
+            }
             Section(content,"LATEST WEEKLY REPORT");
             if(career.Data.lastTraining.Count==0)Caption(content,"No improvements recorded yet.",23,muted,38);
             else foreach(string line in career.Data.lastTraining)Caption(content,line,23,text,36);
@@ -583,6 +588,9 @@ namespace LeagueManager
         void BoxScore(NativeHistory m)
         {
             Clear(content);Heading(career.Data.teams[m.a].name+" vs "+career.Data.teams[m.b].name,m.minutes+" minutes · "+m.stage);
+            if(m.laneStats&&m.players.Length==10)
+                Caption(content,"ADC DEATHS IN BOT LANE BEFORE 15:00  ·  "+career.Data.teams[m.a].tag+" "+m.players[3].laneDeaths+
+                    "  /  "+career.Data.teams[m.b].tag+" "+m.players[8].laneDeaths,24,cyan,52);
             foreach(var p in m.players){var r=Line(content,63);Label(r,NativeCareer.Roles[p.role],80,22,cyan);Label(r,p.name+"  /  "+p.champion,-1,24,text,1);Label(r,p.kills+"/"+p.deaths+"/"+p.assists,115,25,gold);Label(r,p.cs+" CS",105,22,muted);Label(r,p.damage+" DMG",145,22,muted);Label(r,p.wards+" W",90,22,muted);}
         }
         void Draft()

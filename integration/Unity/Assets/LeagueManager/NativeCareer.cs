@@ -16,6 +16,7 @@ namespace LeagueManager
         public string name,champion;
         public int[] ratings=new int[14];
         public int games,kills,deaths,assists,cs,wards,damage,gold;
+        public int seasonGames,seasonKills,seasonDeaths,seasonAssists,seasonCs,seasonWards,seasonDamage,seasonAdcLaneDeaths,seasonLaneSamples;
         public int Overall { get { float sum=0; for(int i=0;i<ratings.Length;i++)sum+=ratings[i]*(i<8?1f:1.35f);return Mathf.RoundToInt(sum/16.1f); } }
         public string Report => NativeCareer.Projections[Mathf.Clamp(projection,0,3)];
     }
@@ -29,7 +30,7 @@ namespace LeagueManager
     [Serializable] public sealed class NativeFixture { public int a,b; public NativeFixture(int a,int b){this.a=a;this.b=b;} }
     [Serializable] public sealed class NativeWeek { public List<NativeFixture> games=new List<NativeFixture>(); }
     [Serializable] public sealed class NativeStaff { public int role,rank,wage,fee,profile; public string name; public int[] attributes; }
-    [Serializable] public sealed class NativeHistory { public int year,week,a,b,winner,minutes; public string stage; public int[] kills,gold; public Participant[] players; }
+    [Serializable] public sealed class NativeHistory { public int year,week,a,b,winner,minutes; public string stage; public bool laneStats; public int[] kills,gold; public Participant[] players; }
     [Serializable] public sealed class NativeChampion { public int year,team; }
     [Serializable] public sealed class NativePlan { public int opponent,plan; }
     [Serializable] public sealed class NativeDraftMove { public int side,role; public bool ban; public string champion; }
@@ -52,7 +53,7 @@ namespace LeagueManager
         public List<NativeStaff> staff=new List<NativeStaff>();
         public List<NativePlan> opponentPlans=new List<NativePlan>();
         public List<NativeDraftMove> draft=new List<NativeDraftMove>();
-        public List<string> lastTraining=new List<string>();
+        public List<string> lastTraining=new List<string>(),lastBreakouts=new List<string>();
     }
     public sealed partial class NativeCareer
     {
@@ -316,8 +317,15 @@ namespace LeagueManager
             int win=packet.winner==0?a:b,lose=win==a?b:a;
             if(Data.stage=="Regional"){Data.teams[win].wins++;Data.teams[lose].losses++;}
             var last=packet.frames[packet.frames.Length-1];
-            foreach(var q in last.players){var p=Data.players[q.id];p.games++;p.kills+=q.kills;p.deaths+=q.deaths;p.assists+=q.assists;p.cs+=q.cs;p.wards+=q.wards;p.damage+=q.damage;p.gold+=q.gold;}
-            Data.history.Insert(0,new NativeHistory{year=Data.year,week=Data.week,stage=Data.stage,a=a,b=b,winner=win,minutes=last.time/60,kills=last.kills,gold=last.gold,players=last.players});
+            foreach(var q in last.players){var p=Data.players[q.id];p.games++;p.kills+=q.kills;p.deaths+=q.deaths;p.assists+=q.assists;p.cs+=q.cs;p.wards+=q.wards;p.damage+=q.damage;p.gold+=q.gold;
+                p.seasonGames++;p.seasonKills+=q.kills;p.seasonDeaths+=q.deaths;p.seasonAssists+=q.assists;
+                p.seasonCs+=q.cs;p.seasonWards+=q.wards;p.seasonDamage+=q.damage;
+                if(packet.laneStats&&(q.role==3||q.role==4))
+                {
+                    p.seasonLaneSamples++;
+                    p.seasonAdcLaneDeaths+=q.role==3?q.laneDeaths:last.players[Array.IndexOf(last.players,q)-1].laneDeaths;
+                }}
+            Data.history.Insert(0,new NativeHistory{year=Data.year,week=Data.week,stage=Data.stage,a=a,b=b,winner=win,minutes=last.time/60,laneStats=packet.laneStats,kills=last.kills,gold=last.gold,players=last.players});
             if(a==Data.club||b==Data.club)Data.financeIncome+=(win==Data.club?13000:4000)+Mathf.RoundToInt(Benefit(7)*.38f*(win==Data.club?1.25f:1)*(1+.05f*StaffLevel(6)));
         }
         public void Advance()
@@ -358,9 +366,45 @@ namespace LeagueManager
             Save();
         }
         void Bracket(List<int> ids){Data.playoff.Clear();for(int i=0;i<ids.Count/2;i++)Data.playoff.Add(new NativeFixture(ids[i],ids[ids.Count-1-i]));}
+        static float PerGame(int n,NativePlayer p)=>n/(float)Math.Max(1,p.seasonGames);
+        static float SeasonImpact(NativePlayer p)
+        {
+            float k=PerGame(p.seasonKills,p),d=PerGame(p.seasonDeaths,p),a=PerGame(p.seasonAssists,p);
+            float farm=PerGame(p.seasonCs,p)/100f,vision=PerGame(p.seasonWards,p)/10f,damage=PerGame(p.seasonDamage,p)/10000f;
+            float adcLaneDeaths=p.seasonAdcLaneDeaths/(float)Math.Max(1,p.seasonLaneSamples);
+            if(p.role==4)return .42f*a+.90f*vision+.25f*damage-.34f*d-.46f*adcLaneDeaths;
+            if(p.role==1)return .37f*k+.35f*a+.52f*vision+.52f*farm+.25f*damage-.34f*d;
+            if(p.role==3)return .52f*k+.23f*a+.68f*farm+.80f*damage-.41f*d-.34f*adcLaneDeaths;
+            return .43f*k+.25f*a+.65f*farm+.59f*damage-.38f*d;
+        }
+        void ReviewBreakoutSeason()
+        {
+            Data.lastBreakouts=new List<string>();
+            foreach(var group in Data.players.Where(p=>p.seasonGames>=8).GroupBy(p=>p.role))
+            {
+                var peers=group.Select(p=>new{player=p,impact=SeasonImpact(p)}).OrderByDescending(x=>x.impact).ToArray();
+                if(peers.Length<8)continue;
+                float average=peers.Average(x=>x.impact);
+                for(int rank=0;rank<peers.Length;rank++)
+                {
+                    var p=peers[rank].player;
+                    float percentile=1-rank/(float)(peers.Length-1),rating=Mathf.Clamp01((p.Overall-57)/40f);
+                    if(percentile<.70f||percentile<rating+.10f||peers[rank].impact<average*1.12f)continue;
+                    int gain=(percentile>=.93f?4:percentile>=.83f?3:2)-(p.age>=27?1:0);
+                    gain=Math.Min(gain,99-p.potential);if(gain<=0)continue;
+                    p.potential+=gain;
+                    int firstProjection=p.projection;
+                    int projected=p.potential+Hash(p.id+"/projection/"+Data.year)%7-3;
+                    p.projection=Math.Max(firstProjection,projected>=92?3:projected>=85?2:projected>=77?1:0);
+                    if(p.team==Data.club)Data.lastBreakouts.Add(p.name+" · breakout season · "+p.Report);
+                }
+            }
+            foreach(var p in Data.players)
+                p.seasonGames=p.seasonKills=p.seasonDeaths=p.seasonAssists=p.seasonCs=p.seasonWards=p.seasonDamage=p.seasonAdcLaneDeaths=p.seasonLaneSamples=0;
+        }
         public void NextSeason()
         {
-            if(Data.stage!="Offseason")return;Data.year++;
+            if(Data.stage!="Offseason")return;ReviewBreakoutSeason();Data.year++;
             foreach(var p in Data.players.Where(p=>p.team>=0)){p.age++;p.years--;if(p.years<=0){p.years=1;if(p.team==Data.club)p.salary=Mathf.RoundToInt(p.salary*1.12f);}if(p.age>29&&Roll(0,99)<35){int k=Roll(0,7);p.ratings[k]=Math.Max(35,p.ratings[k]-1);}}
             Data.cash+=135000;Market(10);Data.scouted=0;Data.scoutedIds.Clear();Schedule();OpenRecruitmentSeason(true);Save();
         }
