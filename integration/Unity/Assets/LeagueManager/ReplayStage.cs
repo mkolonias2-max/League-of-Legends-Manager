@@ -1,4 +1,5 @@
 using UnityEngine;
+using System.Linq;
 using static UnityEngine.Mathf;
 
 namespace LeagueManager
@@ -59,6 +60,7 @@ namespace LeagueManager
             var fire=Elemental.Hue("fire");var night=Elemental.Hue("void");
             dragon=new Figure(art,court,"dragon",10,fire,fire);
             abyss=new Figure(art,court,"abyss",10,night,night);
+            var catalog=JsonUtility.FromJson<LeagueSeed>(Resources.Load<TextAsset>("NativeLeague").text);
             int[] variant=new int[5];
             for(int i=0;i<10;i++)
             {
@@ -81,6 +83,8 @@ namespace LeagueManager
                     if(found)break;
                 }
                 actors[i]=new Figure(art,transform,"herald"+id,i,Side(i/5),element);
+                int style=catalog.champions.FirstOrDefault(c=>c.role==role&&c.name==player.champion)?.style??1;
+                actors[i].Equip(art,player.champion,style,Side(i/5),element);
             }
             valley=new Lowlands(art,transform,actors);
         }
