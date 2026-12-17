@@ -599,14 +599,14 @@ namespace LeagueManager
                 {
                     var termsRow=Line(content,58);
                     Label(termsRow,"EXTEND 1 YEAR · FEE / ANNUAL WAGE",-1,21,cyan,1);
-                    foreach(var offer in new[]{regular,premium})
+                    foreach(var extensionTerms in new[]{regular,premium})
                     {
-                        bool extra=offer==premium;
-                        Key(termsRow,"$"+offer.fee.ToString("N0")+" fee / $"+offer.wage.ToString("N0")+" wage",()=>
+                        bool extra=extensionTerms==premium;
+                        Key(termsRow,"$"+extensionTerms.fee.ToString("N0")+" fee / $"+extensionTerms.wage.ToString("N0")+" wage",()=>
                         {
-                            message=career.Renew(id,extra)?p.name+" extended for one year.":p.name+" declined. "+offer.reason+". No fee charged.";
+                            message=career.Renew(id,extra)?p.name+" extended for one year.":p.name+" declined. "+extensionTerms.reason+". No fee charged.";
                             Show("Player profile",false);
-                        },290,50,false,offer.affordable&&!career.Busy);
+                        },290,50,false,extensionTerms.affordable&&!career.Busy);
                     }
                 }
                 else Caption(content,regular.reason,22,muted,36);
