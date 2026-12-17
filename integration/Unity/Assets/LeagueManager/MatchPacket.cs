@@ -44,7 +44,7 @@ namespace LeagueManager
 
     [Serializable] public sealed class MatchPacket
     {
-        public int format, winner;
+        public int format, winner, coachingVersion, coachFirst, coachSecond;
         public string[] teams;
         public Snapshot[] frames;
 

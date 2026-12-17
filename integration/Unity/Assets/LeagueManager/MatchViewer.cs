@@ -8,6 +8,11 @@ namespace LeagueManager
     public sealed class MatchViewer : MonoBehaviour
     {
         public event Action Closed, Abandoned;
+        public Func<int,int,string> Coach;
+        string coachError;
+        int NextCall=>Coach==null||match.coachingVersion!=1?int.MaxValue:
+            match.coachFirst==0?NativeCareer.CoachingMinutes[0]:match.coachSecond==0?NativeCareer.CoachingMinutes[1]:int.MaxValue;
+        bool AtCall=>!ended&&index==NextCall&&clock>=Duration;
         const float MinuteSeconds=5.3f;
         readonly float[] rates={.5f,1,2,4};
         readonly string[] captions={"0.5x","1x","2x","4x"};
@@ -55,13 +60,17 @@ namespace LeagueManager
             if(sound==null){sound=gameObject.AddComponent<Soundscape>();sound.Prepare();}
             match=next;result=match.frames[Last].AsResult();
             paused=lineups=hidden=false;
-            Seek(0);
+            Seek(next.coachSecond>0?NativeCareer.CoachingMinutes[1]+1:next.coachFirst>0?NativeCareer.CoachingMinutes[0]+1:0);
         }
 
         void Seek(int next,float at=0)
         {
             ended=logOpen=false;
-            index=Clamp(next,0,Last);clock=Clamp(at,0,Duration);
+            if(next>NextCall)
+            {
+                index=NextCall;clock=Duration;hidden=lineups=paused=false;
+            }
+            else{index=Clamp(next,0,Last);clock=Clamp(at,0,Duration);}
             sound.Silence();
             RenderFrame();
         }
@@ -85,6 +94,7 @@ namespace LeagueManager
         }
         void Finish()
         {
+            if(NextCall<=Last){Seek(NextCall+1);return;}
             index=Last;clock=Duration;ended=true;hidden=logOpen=paused=false;
             sound.Silence();sound.Result();
             RenderFrame();
@@ -113,7 +123,7 @@ namespace LeagueManager
                 else Abandoned?.Invoke();
                 return;
             }
-            if(logOpen)return;
+            if(logOpen||AtCall)return;
             bool moved=HandleCamera();
             if(paused||ended){if(moved)RenderFrame();return;}
             float before=clock;
@@ -125,6 +135,7 @@ namespace LeagueManager
             if(clock>=Duration)
             {
                 if(index==Last){Finish();return;}
+                if(index==NextCall){clock=Duration;hidden=lineups=false;sound.Silence();RenderFrame();return;}
                 clock-=Duration;index++;
             }
             RenderFrame();
@@ -381,6 +392,38 @@ namespace LeagueManager
                 else Finish();
             }
         }
+        void CoachingPanel()
+        {
+            var f=Frame;float width=Min(940,w-36),left=(w-width)*.5f,top=(h-490)*.5f;
+            Fill(new Rect(0,0,w,h),new Color(.015f,.025f,.045f,.8f));
+            var card=new Rect(left,top,width,490);
+            Fill(card,ink);Fill(new Rect(left,top,width,4),gold);
+            Type(new Rect(left+25,top+14,width-50,50),"COACHING CALL  /  "+index+":00",32,gold,TextAnchor.MiddleLeft);
+            string score=match.teams[0]+" "+f.kills[0]+"–"+f.kills[1]+" "+match.teams[1]
+                +"    GOLD "+(f.gold[0]/1000f).ToString("F1")+"k / "+(f.gold[1]/1000f).ToString("F1")+"k"
+                +"    TOWERS "+f.towers[0]+" / "+f.towers[1];
+            Type(new Rect(left+25,top+72,width-50,42),score,25,ivory,TextAnchor.MiddleLeft);
+            Type(new Rect(left+25,top+112,width-50,36),"Your call changes the rest of play, not the score so far.",24,silver,TextAnchor.MiddleLeft);
+            for(int i=0;i<NativeCareer.CoachingCalls.Length;i++)
+            {
+                var row=new Rect(left+25,top+161+i*70,width-50,60);
+                Fill(row,new Color(.07f,.13f,.20f,.97f));
+                Type(new Rect(row.x+18,row.y,225,row.height),NativeCareer.CoachingCalls[i],25,ivory,TextAnchor.MiddleLeft);
+                Type(new Rect(row.x+251,row.y,row.width-265,row.height),NativeCareer.CoachingDetails[i],22,silver,TextAnchor.MiddleLeft);
+                if(GUI.Button(row,GUIContent.none,GUIStyle.none))
+                {
+                    try
+                    {
+                        var updated=MatchPacket.Parse(Coach(index,i+1));
+                        match=updated;result=match.frames[Last].AsResult();coachError=null;
+                        Seek(index+1);
+                    }
+                    catch(Exception){coachError="Could not save this call. Try again or return to the club.";}
+                    return;
+                }
+            }
+            if(!string.IsNullOrEmpty(coachError))Type(new Rect(left+25,top+448,width-50,34),coachError,21,silver);
+        }
         void OnGUI()
         {
             if(match==null)return;
@@ -396,7 +439,8 @@ namespace LeagueManager
             w=safe.width/k;h=safe.height/k;ox=safe.x;oy=Screen.height-safe.yMax;
             var saved=GUI.matrix;
             GUI.matrix=Matrix4x4.TRS(new Vector3(ox,oy,0),Quaternion.identity,new Vector3(k,k,1));
-            if(hidden)
+            if(AtCall)CoachingPanel();
+            else if(hidden)
             {
                 if(GUI.Button(new Rect(0,0,w,h),GUIContent.none,GUIStyle.none) && !orbitGesture)hidden=false;
             }

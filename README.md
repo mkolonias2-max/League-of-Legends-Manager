@@ -11,6 +11,13 @@ This branch is the Unity-only successor to the hybrid League Manager. The earlie
 
 The native edition has its own Android application ID and save schema. Legacy hybrid save import is not implemented; keep the prior installation. Native export/import is currently path-based. This is a new port, not a byte-for-byte reproduction of the old simulation or an assertion of complete gameplay parity.
 
+## Matchday and recruitment overhaul (1.1)
+
+- Read the fixture, lane matchups and form from Matchday. Watch in 3D with coaching calls at 8 and 19 minutes, or settle instantly. Calls affect future match events only and persist across resume.
+- Choose weekly practice and one paid team activity. Activities trade cost for cohesion plus a distinct match-day effect; cohesion falls between weeks.
+- Buy and sell contracted players between clubs. Free agents and transfer targets can decline; the market hides unwilling players by default, while optional wage premiums can persuade some targets.
+- Youth arrive during the regional season. New intake alerts open the academy directly. Staff candidates have role-specific ratings and different perks, fees and recurring costs.
+
 ## Build
 Unity 6000.0.62f1, project directory `integration/Unity`, Android ARM64, IL2CPP, landscape. Cloud pre-build hook `integration/cloud.sh` is a no-op; pre-export method `LeagueManager.AndroidBuild.Configure` creates the native scene and runs editor regression checks. Local batch build method `LeagueManager.AndroidBuild.Build` generates `integration/Unity/Build/League-Manager-Unity.apk`.
 

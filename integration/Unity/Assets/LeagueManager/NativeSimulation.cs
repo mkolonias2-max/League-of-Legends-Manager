@@ -77,7 +77,7 @@ namespace LeagueManager
         {
             return new Snapshot{time=minute*60,players=p.Select(Copy).ToArray(),kills=(int[])kills.Clone(),gold=new[]{Gold(p,0),Gold(p,1)},towers=(int[])towers.Clone(),dragons=(int[])dragons.Clone(),barons=(int[])barons.Clone(),laneTowers=(int[])lanes.Clone(),pressure=(float[])pressure.Clone(),kind=kind,headline=headline,side=side,lane=lane,encounter="",securedBy=-1,casts=Array.Empty<Spell>(),hp=Array.Empty<int>()};
         }
-        public static MatchPacket Play(NativeCareer c,int a,int b,int pa,int pb,string[][] picks,int seed)
+        public static MatchPacket Play(NativeCareer c,int a,int b,int pa,int pb,string[][] picks,int seed,int coachFirst=0,int coachSecond=0)
         {
             var rng=new System.Random(seed);var teams=new[]{c.Lineup(a,a==c.Data.club),c.Lineup(b,b==c.Data.club)};int[] plans={pa,pb};
             if(picks==null)picks=DraftAutomatically(c,teams,plans,rng);
@@ -109,12 +109,25 @@ namespace LeagueManager
                     st.cs+=cs;if(rng.NextDouble()<(role==4?q.ratings[8]/80f:.15+q.ratings[1]*.002))st.wards++;
                     st.gold+=95+cs*20+(role==4?60:0);st.damage+=Mathf.RoundToInt(Mathf.Max(15,(role==3?Avg(q,11,10):Avg(q,0,2))*3.1f+(float)Normal(rng)*150));
                 }
+                int playerSide=a==c.Data.club?1:b==c.Data.club?-1:0;
+                int practice=playerSide==0?0:c.Data.practice;
+                int retreat=playerSide==0?0:c.CurrentTeamActivity;
+                int order=minute>NativeCareer.CoachingMinutes[1]&&coachSecond>0?coachSecond:
+                    minute>NativeCareer.CoachingMinutes[0]?coachFirst:0;
                 float gold=(Gold(p,0)-Gold(p,1))/1200f,form=variance[0]-variance[1];int lane=rng.Next(0,3),roleLane=LaneRole[lane];
+                if(retreat==2)form=playerSide*(variance[playerSide==1?0:1]*.70f-variance[playerSide==1?1:0]+2);
                 float tempo=Mathf.Lerp(early[0]-early[1],late[0]-late[1],Mathf.Clamp01((minute-12)/10f));
                 float laneDiff=Lane(teams[0],roleLane,minute)-Lane(teams[1],roleLane,minute)+laneMods[0,lane]-laneMods[1,lane]+tempo+form+gold*.45f+Bonus(pa,minute,lane,"lane")-Bonus(pb,minute,lane,"lane");
                 if(lane!=1&&minute>=12)laneDiff+=split[0]-split[1];
+                laneDiff+=playerSide*(practice==1?5:practice==2?-3:practice==3?-2:practice==4?-2:0);
+                if(order==2&&lane!=1)laneDiff-=4;
+                if(order==3)laneDiff-=3;
+                if(order==4&&lane!=1)laneDiff+=9;
                 float fight=Fight(teams[0],minute)-Fight(teams[1],minute)+fights[0]-fights[1]+tempo;
                 float objective=Objective(teams[0])-Objective(teams[1])+obj[0]-obj[1];
+                fight+=playerSide*(practice==3?6:practice==4?-3:0)+(order==2?10:order==4?-6:0);
+                fight+=playerSide*(c.Data.cohesion*.08f+(retreat==3?5:0));
+                objective+=playerSide*((practice==2?7:practice==1?-4:0)+(retreat==1?4:0))+(order==3?12:order==4?-4:0);
                 float jdiff=Jungle(teams[0])-Jungle(teams[1])+jungle[0]-jungle[1];
                 pressure[lane]=Mathf.Clamp(pressure[lane]*.85f+laneDiff*.028f+(float)Normal(rng)*.23f,-1,1);
                 string kind="farm",headline="Farming and vision control in "+Lanes[lane];int side=-1;
@@ -155,7 +168,7 @@ namespace LeagueManager
                 if(encounter!="")Encounter(c,f,encounter,secured,ledger,rng);
                 frames.Add(f);if(winner>=0)break;
             }
-            return new MatchPacket{format=1,winner=winner,teams=new[]{c.Data.teams[a].tag,c.Data.teams[b].tag},frames=frames.ToArray()};
+            return new MatchPacket{format=1,winner=winner,coachingVersion=1,coachFirst=coachFirst,coachSecond=coachSecond,teams=new[]{c.Data.teams[a].tag,c.Data.teams[b].tag},frames=frames.ToArray()};
         }
         static string Element(NativeCareer c,Participant p)
         {for(int i=0;i<ElementKeys.Length;i++)if(ElementGroups[i].Split('|').Contains(p.champion))return ElementKeys[i];return Elements[Style(c,p.role,p.champion)];}

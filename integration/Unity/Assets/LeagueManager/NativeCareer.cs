@@ -28,16 +28,19 @@ namespace LeagueManager
     }
     [Serializable] public sealed class NativeFixture { public int a,b; public NativeFixture(int a,int b){this.a=a;this.b=b;} }
     [Serializable] public sealed class NativeWeek { public List<NativeFixture> games=new List<NativeFixture>(); }
-    [Serializable] public sealed class NativeStaff { public int role,rank,wage,fee; public string name; }
+    [Serializable] public sealed class NativeStaff { public int role,rank,wage,fee,profile; public string name; public int[] attributes; }
     [Serializable] public sealed class NativeHistory { public int year,week,a,b,winner,minutes; public string stage; public int[] kills,gold; public Participant[] players; }
     [Serializable] public sealed class NativeChampion { public int year,team; }
     [Serializable] public sealed class NativePlan { public int opponent,plan; }
     [Serializable] public sealed class NativeDraftMove { public int side,role; public bool ban; public string champion; }
     [Serializable] public sealed class NativeSave
     {
-        public int version=1,year=2026,week,club,cash=4000000,plan,serial,scouted;
+        public int version=1,year=2026,week,club,cash=620000,plan,serial,scouted;
+        public int financeIncome,financeCosts,boardAdvanceYear,boardDebt;
         public uint rng=927381;
         public bool rerolled;
+        public int practice,youthArrivalWeek=-1,seenYouthBatch,cohesion,teamActivity,teamActivityStamp;
+        public List<int> latestYouth=new List<int>();
         public string stage="Regional",pending;
         public List<NativeClub> teams=new List<NativeClub>();
         public List<NativePlayer> players=new List<NativePlayer>();
@@ -51,14 +54,39 @@ namespace LeagueManager
         public List<NativeDraftMove> draft=new List<NativeDraftMove>();
         public List<string> lastTraining=new List<string>();
     }
-    public sealed class NativeCareer
+    public sealed partial class NativeCareer
     {
         public static readonly string[] Roles={"TOP","JNG","MID","ADC","SUP"},Regions={"LCK","LPL","LEC","LCS","LCP","CBLOL"};
         public static readonly string[] Plans={"Balanced","Early aggression","Scale late","Objective control","Split push","Protect ADC","Play through mid"};
         public static readonly string[] Projections={"No standout projection","Showing great potential","Exciting prospect","Has potential to be special"};
         public static readonly string[] Trainers={"Exceptional trainer","Average trainer","Poor trainer"};
         public static readonly string[] StaffRoles={"Head coach","Development coach","Analyst","Scout","PR","Assistant GM","Mascot","Vendor girls"};
-        public static readonly string[] StaffTiers={"Local","Regional","Elite"};
+        public static readonly string[] StaffTiers={"Low cost","Standard","Higher budget"};
+        public static readonly string[] StaffProfiles={"Specialist","Mentor","Operator"};
+        public static readonly string[] StaffProfileDetails={"Higher job-specific impact","Adds weekly development","Reduces weekly operating costs"};
+        public static readonly string[] PracticePlans={"Balanced","Lane drills","Objective setups","Teamfight lab","Academy focus"};
+        public static readonly string[] PracticeDetails={"No match-day tradeoff","Better lane pressure, weaker neutral setups","Stronger neutral setups, less lane pressure","Stronger group fights, slower map pressure","More reserve development, less first-team preparation"};
+        public static readonly string[] TeamActivities={"Replay workshop","Team outing","Weekend bootcamp"};
+        public static readonly int[] TeamActivityCosts={9000,24000,51000};
+        public static readonly string[] TeamActivityDetails={
+            "+4 cohesion · better objective planning this week",
+            "+8 cohesion · steadier execution under pressure this week",
+            "+12 cohesion · better grouped fights this week"
+        };
+        internal static readonly int[] CoachingMinutes={8,19};
+        public static readonly string[] CoachingCalls={"Stay the course","Force fights","Set up objectives","Pressure side lanes"};
+        public static readonly string[] CoachingDetails={"Retain your pre-match plan","Stronger 5v5; weaker side lanes","Stronger river contests; weaker lane pressure","Stronger top and bot pressure; weaker 5v5"};
+        static readonly string[][] StaffKeys={
+            new[]{"Game planning","Adaptation","Team communication","Conflict management","Preparation"},
+            new[]{"Talent development","Teaching","Feedback","Patience","Individual plans"},
+            new[]{"Draft reading","Opponent scouting","Vision analysis","Pattern recognition","Reporting"},
+            new[]{"Talent identification","Potential projection","Network","Role evaluation","Travel efficiency"},
+            new[]{"Sponsorship","Media relations","Public speaking","Crisis response","Brand building"},
+            new[]{"Negotiation","Contract literacy","Budget control","Roster planning","Organization"},
+            new[]{"Crowd energy","Comedy","Stamina","Fan engagement","Reliability"},
+            new[]{"Charisma","Efficiency","Beauty","Salesmanship","Reliability"}
+        };
+        public static string[] StaffAttributesFor(int role)=>StaffKeys[role];
         public static readonly string[] StaffAbout={"Teamfighting and decision making","Weekly development probability","Objective control, warding and plan intel","Additional youth reports","Weekly sponsorship income","Discounted contract fees","Mental and concession sales","Match-day concession sales"};
         static readonly int[] Wages={3100,2650,2150,1850,2600,1700,1380,2750};
         static readonly int[,] Perks={{2,4,6},{5,10,16},{3,6,9},{1,2,3},{5700,10400,18000},{12,24,40},{3,6,10},{7200,13400,22600}};
@@ -125,7 +153,7 @@ namespace LeagueManager
             bool custom=index==Seed.rows.Length;
             if(index<0||index>Seed.rows.Length)throw new ArgumentException("Club");
             if(custom&&(string.IsNullOrWhiteSpace(customName)||customName.Length>28||string.IsNullOrEmpty(customTag)||customTag.Length<2||customTag.Length>4||!customTag.All(c=>c>='A'&&c<='Z'||c>='0'&&c<='9')||!Regions.Contains(region)||Seed.rows.Any(c=>c.tag==customTag||string.Equals(c.name,customName,StringComparison.OrdinalIgnoreCase))))throw new ArgumentException("Choose a unique club name, 2–4 character tag and region");
-            Slot=slot;Data=new NativeSave{club=index,rng=(uint)Hash(Guid.NewGuid().ToString())};
+            Slot=slot;Data=new NativeSave{club=index,cash=custom?420000:560000+Math.Max(0,Seed.rows[index].@base-70)*23000,rng=(uint)Hash(Guid.NewGuid().ToString())};
             foreach(var row in Seed.rows)
             {
                 var t=new NativeClub{name=row.name,tag=row.tag,region=row.region};
@@ -137,7 +165,7 @@ namespace LeagueManager
             string[] old={"Flandre","Pyosik","APA","Zven","Ghost","Trymbi","Oscarinin","Juhan","Humanoid","Crownshot","Hang","SofM","Rekkles","Perkz","Odoamne","Jankos","Doublelift"};
             int[] roles={0,1,2,3,3,4,0,1,2,3,4,1,4,2,0,1,3};
             for(int i=0;i<old.Length;i++)if(!Data.players.Any(p=>p.name.Equals(old[i],StringComparison.OrdinalIgnoreCase)))Data.market.Add(Add(old[i],roles[i],Roll(72,85),Roll(24,30),-1));
-            Market(20);Intake();Schedule();Save();
+            Market(20);SeedLocalFreeAgents();Schedule();OpenRecruitmentSeason(false);Save();
         }
         string Handle()
         {
@@ -162,31 +190,55 @@ namespace LeagueManager
             Data.players.Add(p);return p.id;
         }
         void Market(int count){for(int i=0;i<count;i++)Data.market.Add(Add(Handle(),i%5,Roll(65,86),Roll(20,29),-1));}
-        void Intake(){Data.youth.Clear();Data.rerolled=false;for(int i=0;i<8;i++)Data.youth.Add(Add(Handle(),i%5,Roll(0,99)<16?Roll(75,84):Roll(60,73),Roll(17,19),-1));}
-        public void Reroll(){Guard();if(Data.rerolled||Data.youth.Count-Data.scoutedIds.Count<8)throw new InvalidOperationException("Reroll before signing a prospect, once per season");Intake();Data.youth.AddRange(Data.scoutedIds);Data.rerolled=true;Save();}
         public void Rename(int id,string name){Guard();if(string.IsNullOrWhiteSpace(name)||name.Length>16||Data.players.Any(p=>p.id!=id&&p.name.Equals(name,StringComparison.OrdinalIgnoreCase)))throw new ArgumentException("Use a unique nickname of 1–16 characters");Data.players[id].name=name.Trim();Save();}
         void Guard(){if(Busy)throw new InvalidOperationException("Complete or reset the draft or match first");}
         public int StaffLevel(int role)=>Data.staff.FirstOrDefault(s=>s.role==role)?.rank+1??0;
-        public int Benefit(int role){int n=StaffLevel(role);return n==0?0:Perks[role,n-1];}
-        int Discount(int amount)=>Mathf.RoundToInt(amount*(1-.01f*Benefit(5)));
-        public NativeStaff Offer(int role,int rank)
+        public int[] StaffRatings(NativeStaff staff)=>staff.attributes?.Length==5?staff.attributes:Offer(staff.role,staff.rank,staff.profile).attributes;
+        public int Benefit(int role)
         {
-            int offset=Data.club*5+(Data.year-2026)*7,k=role*3+rank,wage=Wages[role]*(1<<rank);
-            return new NativeStaff{role=role,rank=rank,wage=wage,fee=wage*(4+rank)*(role==3?2:1),name=role==6?new[]{"Nori the Fox","Pepper the Lynx","Bibi the Ray"}[rank]:role==7?new[]{"Ayla & Nia","Yuna & Iris","Mei & Sun"}[rank]:First[(k+offset)%24]+" "+Last[(k*7+offset*3+Data.year-2026)%24]};
+            var staff=Data.staff.FirstOrDefault(x=>x.role==role);
+            if(staff==null)return 0;
+            var v=StaffRatings(staff);
+            float rating=role==7?v[0]*.15f+v[1]*.30f+v[2]*.08f+v[3]*.32f+v[4]*.15f:
+                v[0]*.34f+v[1]*.25f+v[2]*.18f+v[3]*.13f+v[4]*.10f;
+            float payGrade=staff.rank==0?1:staff.rank==1?1.13f:1.28f;
+            return Math.Max(1,Mathf.RoundToInt(Perks[role,1]*.83f*payGrade*rating/73f*(staff.profile==0?1.12f:.91f)));
         }
-        public void Hire(int role,int rank){Guard();var o=Offer(role,rank);Pay(o.fee);Data.staff.RemoveAll(s=>s.role==role);Data.staff.Add(o);Save();}
+        int Discount(int amount)=>Mathf.RoundToInt(amount*(1-.01f*Benefit(5)));
+        public NativeStaff Offer(int role,int rank,int candidate=0)
+        {
+            if(role<0||role>=StaffRoles.Length||rank<0||rank>2||candidate<0||candidate>2)throw new ArgumentOutOfRangeException();
+            int offset=Data.club*5+(Data.year-2026)*7,k=role*13+rank*3+candidate,wage=Wages[role]*(1<<rank);
+            var rng=new System.Random(Hash("staff/"+Data.club+"/"+Data.year+"/"+k));
+            var stats=Enumerable.Range(0,5).Select(i=>Mathf.Clamp(63+rank*4+rng.Next(-18,20)+(i==candidate?11:0),35,97)).ToArray();
+            string name=role==6&&candidate==0?new[]{"Nori the Fox","Pepper the Lynx","Bibi the Ray"}[rank]:
+                First[(k+offset)%24]+" "+Last[(k*7+offset*3+Data.year-2026)%24];
+            return new NativeStaff{role=role,rank=rank,profile=candidate,attributes=stats,wage=wage,fee=wage*(4+rank)*(role==3?2:1),name=name};
+        }
+        public void Hire(int role,int rank,int candidate=0){Guard();var o=Offer(role,rank,candidate);Pay(o.fee);Data.staff.RemoveAll(s=>s.role==role);Data.staff.Add(o);Save();}
+        public bool NewYouthNotice=>Data?.latestYouth!=null&&Data.latestYouth.Count>0&&
+            Data.seenYouthBatch!=Data.latestYouth[0]+1;
+        public void SeeYouthNotice(){if(!NewYouthNotice)return;Data.seenYouthBatch=Data.latestYouth[0]+1;Save();}
+        int ActivityStamp=>Data.year*1000+Data.week+1;
+        public bool CanTeamBuild=>!Busy&&Ready&&Data.stage!="Offseason"&&Data.teamActivityStamp!=ActivityStamp;
+        public int CurrentTeamActivity=>Data.teamActivityStamp==ActivityStamp?Data.teamActivity:0;
+        public void TeamBuild(int activity)
+        {
+            if(activity<0||activity>=TeamActivities.Length)throw new ArgumentOutOfRangeException(nameof(activity));
+            if(!CanTeamBuild)throw new InvalidOperationException("One team activity per active week, before draft");
+            Pay(TeamActivityCosts[activity]);
+            Data.cohesion=Math.Min(60,Data.cohesion+4*(activity+1));
+            Data.teamActivity=activity+1;Data.teamActivityStamp=ActivityStamp;Save();
+        }
+        public void SetPractice(int plan){Guard();if(plan<0||plan>=PracticePlans.Length)throw new ArgumentOutOfRangeException(nameof(plan));Data.practice=plan;Save();}
         public void Dismiss(int role){Guard();Data.staff.RemoveAll(s=>s.role==role);Save();}
         public void Scout(int role){Guard();if(Data.scouted>=Benefit(3))throw new InvalidOperationException("No scouting reports remaining");int i=Add(Handle(),role,Roll(65,79)+StaffLevel(3),Roll(17,19),-1);Data.scouted++;Data.youth.Add(i);Data.scoutedIds.Add(i);Save();}
         void Pay(int n){if(Data.cash<n)throw new InvalidOperationException("Insufficient funds");Data.cash-=n;}
+        public int WeeklyPayroll=>Contracted.Sum(i=>Data.players[i].salary)/52+Data.staff.Sum(s=>s.wage);
+        public int WeeklyOverhead=>12000-Data.staff.Where(s=>s.profile==2).Sum(s=>Mathf.RoundToInt(s.wage*StaffRatings(s)[4]/260f));
+        public int WeeklyCosts=>WeeklyPayroll+Math.Max(4500,WeeklyOverhead);
+        public int WeeklyBaseIncome=>21000+(Data.club>=Seed.rows.Length?0:Math.Max(0,Seed.rows[Data.club].@base-70)*210)+Benefit(4)/2;
         public int SigningFee(NativePlayer p)=>Discount(p.salary/5);
-        public void Sign(int id)
-        {
-            Guard();if(!Data.market.Contains(id)&&!Data.youth.Contains(id))throw new InvalidOperationException("Player unavailable");
-            var p=Data.players[id];bool starting=Club.roster[p.role]<0;
-            if(!starting&&Club.bench.Count>=5)throw new InvalidOperationException("Five-player bench full");
-            Pay(SigningFee(p));p.team=Data.club;p.years=2;
-            if(starting)Club.roster[p.role]=id;else Club.bench.Add(id);Data.market.Remove(id);Data.youth.Remove(id);Save();
-        }
         public void Promote(int id){Guard();if(!Club.bench.Contains(id))throw new InvalidOperationException("Not a reserve");var p=Data.players[id];int old=Club.roster[p.role];Club.bench.Remove(id);if(old>=0)Club.bench.Add(old);Club.roster[p.role]=id;Save();}
         public void Release(int id){Guard();if(!Club.bench.Contains(id))throw new InvalidOperationException("Move the player to the bench first");var p=Data.players[id];Pay(p.salary*p.years/3);p.team=-1;Club.bench.Remove(id);Data.market.Add(id);Save();}
         public void Renew(int id){Guard();var p=Data.players[id];if(p.team!=Data.club||p.years>=4)throw new InvalidOperationException("Contract cannot be extended");Pay(Discount(p.salary/10));p.years++;Save();}
@@ -200,7 +252,7 @@ namespace LeagueManager
         void Train()
         {
             Data.lastTraining.Clear();
-            foreach(int i in Contracted){var p=Data.players[i];int k=Focus(p);if(k<0)continue;int chance=new[]{58,32,13}[p.trainer];if(p.age>28)chance/=2;chance+=Benefit(1);if(Roll(0,99)<chance){p.ratings[k]=Math.Min(p.potential,p.ratings[k]+(p.trainer==0&&Roll(0,99)<25?2:1));Data.lastTraining.Add(p.name+" + "+Seed.roles[p.role].names[k]+" · "+p.ratings[k]);}if(p.ratings[k]>=p.potential)p.focus=-1;}
+            foreach(int i in Contracted){var p=Data.players[i];int k=Focus(p);if(k<0)continue;int chance=new[]{58,32,13}[p.trainer];if(p.age>28)chance/=2;chance+=Benefit(1)+Math.Min(12,Data.staff.Where(x=>x.profile==1).Sum(x=>StaffRatings(x)[1])/65);if(Data.practice==4)chance+=Club.bench.Contains(i)?20:5;if(Roll(0,99)<chance){p.ratings[k]=Math.Min(p.potential,p.ratings[k]+(p.trainer==0&&Roll(0,99)<25?2:1));Data.lastTraining.Add(p.name+" + "+Seed.roles[p.role].names[k]+" · "+p.ratings[k]);}if(p.ratings[k]>=p.potential)p.focus=-1;}
         }
         void Schedule()
         {
@@ -243,6 +295,22 @@ namespace LeagueManager
             var packet=NativeSimulation.Play(this,Data.club,Opponent,ActivePlan,EnemyPlan,draft.Picks,Hash(Data.year+"/"+Data.week+"/"+Data.club+"/"+Opponent));
             Data.pending=JsonUtility.ToJson(packet);Data.draft.Clear();Save();return Data.pending;
         }
+        public string CoachMatch(int minute,int call)
+        {
+            if(string.IsNullOrEmpty(Data.pending)||call<1||call>CoachingCalls.Length)
+                throw new InvalidOperationException("No valid coaching call");
+            var old=MatchPacket.Parse(Data.pending);
+            bool first=minute==CoachingMinutes[0];
+            if(!(first?old.coachFirst==0&&old.coachSecond==0:minute==CoachingMinutes[1]&&old.coachFirst!=0&&old.coachSecond==0))
+                throw new InvalidOperationException("This coaching window is closed");
+            var picks=new[]{old.frames[0].players.Take(5).Select(x=>x.champion).ToArray(),
+                old.frames[0].players.Skip(5).Select(x=>x.champion).ToArray()};
+            var packet=NativeSimulation.Play(this,Data.club,Opponent,ActivePlan,EnemyPlan,picks,
+                Hash(Data.year+"/"+Data.week+"/"+Data.club+"/"+Opponent),first?call:old.coachFirst,first?0:call);
+            // Old already-started fixtures retain their original outcome following an upgrade.
+            if(old.coachingVersion!=1)throw new InvalidOperationException("Finish this older fixture first");
+            Data.pending=JsonUtility.ToJson(packet);Save();return Data.pending;
+        }
         void Record(int a,int b,MatchPacket packet)
         {
             int win=packet.winner==0?a:b,lose=win==a?b:a;
@@ -250,12 +318,13 @@ namespace LeagueManager
             var last=packet.frames[packet.frames.Length-1];
             foreach(var q in last.players){var p=Data.players[q.id];p.games++;p.kills+=q.kills;p.deaths+=q.deaths;p.assists+=q.assists;p.cs+=q.cs;p.wards+=q.wards;p.damage+=q.damage;p.gold+=q.gold;}
             Data.history.Insert(0,new NativeHistory{year=Data.year,week=Data.week,stage=Data.stage,a=a,b=b,winner=win,minutes=last.time/60,kills=last.kills,gold=last.gold,players=last.players});
-            if(a==Data.club||b==Data.club)Data.cash+=(win==Data.club?85000:35000)+Mathf.RoundToInt(Benefit(7)*(win==Data.club?1.25f:1)*(1+.05f*StaffLevel(6)));
+            if(a==Data.club||b==Data.club)Data.financeIncome+=(win==Data.club?13000:4000)+Mathf.RoundToInt(Benefit(7)*.38f*(win==Data.club?1.25f:1)*(1+.05f*StaffLevel(6)));
         }
         public void Advance()
         {
             if(!Ready||Data.stage=="Offseason")throw new InvalidOperationException("Fill your lineup or start the new season");
             int opp=Opponent;MatchPacket pending=opp<0?null:MatchPacket.Parse(Prepare());
+            Data.financeIncome=0;
             var winners=new List<int>();
             foreach(var g in Fixtures)
             {
@@ -266,7 +335,15 @@ namespace LeagueManager
                 Record(a,b,p);winners.Add(p.winner==0?a:b);
             }
             Data.pending=null;Data.draft.Clear();Train();
-            Data.cash+=55000-Contracted.Sum(i=>Data.players[i].salary)/52+Benefit(4)-Data.staff.Sum(s=>s.wage);Data.week++;
+            Data.financeIncome+=WeeklyBaseIncome;
+            int payback=Math.Min(7000,Data.boardDebt);
+            Data.boardDebt-=payback;Data.financeCosts=WeeklyCosts+payback;
+            Data.cash+=Data.financeIncome-Data.financeCosts;
+            if(Data.cash<0&&Data.boardAdvanceYear!=Data.year)
+            {
+                Data.cash+=150000;Data.boardDebt+=165000;Data.boardAdvanceYear=Data.year;
+            }
+            Data.cohesion=Math.Max(0,Data.cohesion-3);Data.week++;RecruitmentWeek();
             if(Data.stage=="Regional"&&Data.week>=Data.schedule.Count)
             {
                 var ids=Regions.SelectMany(r=>Standings(r).Take(2)).ToList();
@@ -275,7 +352,7 @@ namespace LeagueManager
             }
             else if(Data.stage=="World playoffs")
             {
-                if(winners.Count==1){Data.champions.Add(new NativeChampion{year=Data.year,team=winners[0]});if(winners[0]==Data.club)Data.cash+=1500000;Data.stage="Offseason";Data.playoff.Clear();}
+                if(winners.Count==1){Data.champions.Add(new NativeChampion{year=Data.year,team=winners[0]});if(winners[0]==Data.club)Data.cash+=250000;Data.stage="Offseason";Data.playoff.Clear();}
                 else Bracket(winners);
             }
             Save();
@@ -285,7 +362,7 @@ namespace LeagueManager
         {
             if(Data.stage!="Offseason")return;Data.year++;
             foreach(var p in Data.players.Where(p=>p.team>=0)){p.age++;p.years--;if(p.years<=0){p.years=1;if(p.team==Data.club)p.salary=Mathf.RoundToInt(p.salary*1.12f);}if(p.age>29&&Roll(0,99)<35){int k=Roll(0,7);p.ratings[k]=Math.Max(35,p.ratings[k]-1);}}
-            Data.cash+=1000000;Market(10);Data.scouted=0;Data.scoutedIds.Clear();Intake();Schedule();Save();
+            Data.cash+=135000;Market(10);Data.scouted=0;Data.scoutedIds.Clear();Schedule();OpenRecruitmentSeason(true);Save();
         }
     }
     public sealed class NativeDraft
