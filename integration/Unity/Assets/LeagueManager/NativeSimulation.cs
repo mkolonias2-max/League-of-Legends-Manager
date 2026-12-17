@@ -77,7 +77,7 @@ namespace LeagueManager
         {
             return new Snapshot{time=minute*60,players=p.Select(Copy).ToArray(),kills=(int[])kills.Clone(),gold=new[]{Gold(p,0),Gold(p,1)},towers=(int[])towers.Clone(),dragons=(int[])dragons.Clone(),barons=(int[])barons.Clone(),laneTowers=(int[])lanes.Clone(),pressure=(float[])pressure.Clone(),kind=kind,headline=headline,side=side,lane=lane,encounter="",securedBy=-1,casts=Array.Empty<Spell>(),hp=Array.Empty<int>()};
         }
-        public static MatchPacket Play(NativeCareer c,int a,int b,int pa,int pb,string[][] picks,int seed,int coachFirst=0,int coachSecond=0)
+        public static MatchPacket Play(NativeCareer c,int a,int b,int pa,int pb,string[][] picks,int seed,int coachFirst=0,int coachSecond=0,bool objectiveSteals=true)
         {
             var rng=new System.Random(seed);var teams=new[]{c.Lineup(a,a==c.Data.club),c.Lineup(b,b==c.Data.club)};int[] plans={pa,pb};
             if(picks==null)picks=DraftAutomatically(c,teams,plans,rng);
@@ -131,12 +131,25 @@ namespace LeagueManager
                 float jdiff=Jungle(teams[0])-Jungle(teams[1])+jungle[0]-jungle[1];
                 pressure[lane]=Mathf.Clamp(pressure[lane]*.85f+laneDiff*.028f+(float)Normal(rng)*.23f,-1,1);
                 string kind="farm",headline="Farming and vision control in "+Lanes[lane];int side=-1;
-                var ledger=new List<Elimination>();var dead=new HashSet<int>();double roll=rng.NextDouble();
+                var ledger=new List<Elimination>();var dead=new HashSet<int>();double roll=rng.NextDouble();bool stolen=false;
                 if(minute>=5&&minute%5==0)
                 {
                     side=Winner(rng,objective+fight*.35f+form+gold+Bonus(pa,minute,3,"objective")-Bonus(pb,minute,3,"objective"));lane=3;
-                    kind=minute>=23&&minute%10==0?"baron":"dragon";if(kind=="baron")barons[side]++;else dragons[side]++;
-                    headline=kind=="baron"?"Baron secured":"Dragon secured";for(int i=side*5;i<side*5+5;i++)p[i].gold+=100;
+                    kind=minute>=23&&minute%10==0?"baron":"dragon";
+                    if(objectiveSteals)
+                    {
+                        // Test the challenger’s timing against the controlling jungler.
+                        // A separate roll leaves earlier moments stable when coaching.
+                        int challenger=1-side;
+                        float smiteEdge=(Avg(teams[challenger][1],9,12)-Avg(teams[side][1],9,12))*.003f;
+                        float mapEdge=objective*(side==0?1:-1)*.0019f;
+                        float stealChance=Mathf.Clamp(.18f+smiteEdge-mapEdge,.035f,.31f);
+                        stolen=new System.Random(NativeCareer.Hash(seed+"/contest/"+minute)).NextDouble()<stealChance;
+                        if(stolen)side=challenger;
+                    }
+                    if(kind=="baron")barons[side]++;else dragons[side]++;
+                    headline=(kind=="baron"?"Baron":"Dragon")+(stolen?" stolen":" secured");
+                    for(int i=side*5;i<side*5+5;i++)p[i].gold+=100;
                     if(roll<.7){headline+=" · "+Kill(p,teams,rng,side,lane,true,ledger,dead);kills[side]++;}
                 }
                 else if(minute>=12&&roll<.38)
@@ -178,10 +191,10 @@ namespace LeagueManager
                     {winner=Winner(rng,advantage+(towers[0]-towers[1])*2);if(minute<46&&towers[winner]<5)winner=leader;towers[winner]=9;for(int j=0;j<3;j++)lanes[winner*3+j]=3;kind="nexus";headline="Nexus destroyed — victory";side=winner;lane=3;}
                 }
                 var f=Frame(minute,p,kills,towers,dragons,barons,lanes,pressure,kind,headline,side,lane);
-                if(encounter!="")Encounter(c,f,encounter,secured,ledger,rng);
+                if(encounter!=""){f.objectiveStolen=stolen;Encounter(c,f,encounter,secured,ledger,rng);}
                 frames.Add(f);if(winner>=0)break;
             }
-            return new MatchPacket{format=1,winner=winner,coachingVersion=1,laneStats=true,coachFirst=coachFirst,coachSecond=coachSecond,teams=new[]{c.Data.teams[a].tag,c.Data.teams[b].tag},frames=frames.ToArray()};
+            return new MatchPacket{format=1,winner=winner,coachingVersion=1,laneStats=true,objectiveSteals=objectiveSteals,coachFirst=coachFirst,coachSecond=coachSecond,teams=new[]{c.Data.teams[a].tag,c.Data.teams[b].tag},frames=frames.ToArray()};
         }
         static string Element(NativeCareer c,Participant p)
         {for(int i=0;i<ElementKeys.Length;i++)if(ElementGroups[i].Split('|').Contains(p.champion))return ElementKeys[i];return Elements[Style(c,p.role,p.champion)];}
@@ -211,7 +224,7 @@ namespace LeagueManager
             }
             foreach(var k in kills)
             {if(k.assists.Length>0)Hit(k.assists[0],k.target,394,1);t+=.26f;Hit(k.source,k.target,0,2,true);t+=.42f;}
-            if(objective){Hit(winner*5+3,10,hp[10]*6/100,2);t+=.4f;Hit(winner*5+1,10,0,2,true,"smite","Smite");}
+            if(objective){Hit((f.objectiveStolen?1-winner:winner)*5+3,10,hp[10]*6/100,2);t+=.4f;Hit(winner*5+1,10,0,2,true,"smite",f.objectiveStolen?"Smite steal":"Smite");}
             f.casts=casts.ToArray();f.seconds=t+1.5f;
         }
     }

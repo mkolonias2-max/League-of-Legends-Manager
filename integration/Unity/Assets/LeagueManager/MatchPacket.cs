@@ -28,6 +28,7 @@ namespace LeagueManager
         public int[] kills, gold, towers, dragons, barons, laneTowers, hp;
         public float[] pressure;
         public float seconds;
+        public bool objectiveStolen;
         public Participant[] players;
         public Spell[] casts;
 
@@ -45,7 +46,7 @@ namespace LeagueManager
     [Serializable] public sealed class MatchPacket
     {
         public int format, winner, coachingVersion, coachFirst, coachSecond;
-        public bool laneStats;
+        public bool laneStats, objectiveSteals;
         public string[] teams;
         public Snapshot[] frames;
 
@@ -89,6 +90,15 @@ namespace LeagueManager
                     hp[c.dst] = c.after;
                 }
                 if (f.IsObjective) Require(hp[10] == 0, "objective");
+                if (f.objectiveStolen)
+                {
+                    var smite = f.casts[f.casts.Length-1];
+                    Require(p.objectiveSteals && i>0 && f.IsObjective && smite.dst == 10 && smite.src == f.securedBy*5+1 && smite.ko && smite.title == "Smite steal", "steal attribution");
+                    var before = p.frames[i-1];
+                    var nowScore = f.encounter == "dragon" ? f.dragons : f.barons;
+                    var oldScore = f.encounter == "dragon" ? before.dragons : before.barons;
+                    Require(nowScore[f.securedBy] == oldScore[f.securedBy]+1 && nowScore[1-f.securedBy] == oldScore[1-f.securedBy], "steal ownership");
+                }
             }
             var end = p.frames[p.frames.Length - 1];
             Require(end.kind == "nexus" && end.side == p.winner, "outcome");

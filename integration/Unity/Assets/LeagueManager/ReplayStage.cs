@@ -39,6 +39,8 @@ namespace LeagueManager
         public float Fraction(int i) => current.IsFight ? (float)health[i]/current.hp[i] : 1;
         public Vector3 LabelAt(int i) => Lens.WorldToScreenPoint(actors[i].Crown);
         public Vector3 HitAt(int i) => Lens.WorldToScreenPoint(actors[i].Target);
+        public Vector3 FieldPosition(int i) => actors[i].root.localPosition;
+        public Vector3 TowerPosition(int i) => valley.TowerPosition(i);
 
         public void Prepare(MatchPacket match)
         {

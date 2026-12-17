@@ -29,6 +29,18 @@ namespace LeagueManager
                 Check(packet.laneStats&&packet.frames.Last().players.All(x=>x.laneDeaths<=x.deaths&&x.laneDeaths==x.lanePositioning+x.laneCover+x.laneGank+x.laneDuel&&(x.role==3||x.laneDeaths==0))&&
                     packet.frames[14].players[3].laneDeaths==packet.frames.Last().players[3].laneDeaths,"ADC lane deaths exclude fights and post-lane deaths");
                 Check(json==c.Prepare(),"pending result stable");
+                var opposing=packet.frames[0].players.Skip(5).Select(x=>x.champion).ToArray();
+                var picks=new[]{packet.frames[0].players.Take(5).Select(x=>x.champion).ToArray(),opposing};
+                bool foundSteal=false;
+                for(int seed=1;seed<=12;seed++)
+                {
+                    var mode=NativeSimulation.Play(c,c.Data.club,c.Opponent,c.ActivePlan,c.EnemyPlan,picks,seed);
+                    var replay=MatchPacket.Parse(JsonUtility.ToJson(mode));
+                    foundSteal|=replay.frames.Any(x=>x.objectiveStolen);
+                }
+                Check(foundSteal,"contested objectives produce creditable smite steals");
+                var older=NativeSimulation.Play(c,c.Data.club,c.Opponent,c.ActivePlan,c.EnemyPlan,picks,71,objectiveSteals:false);
+                Check(!older.objectiveSteals&&older.frames.All(x=>!x.objectiveStolen),"older pending fixture uses original rules");
                 int minute=NativeCareer.CoachingMinutes[0];
                 var coached=MatchPacket.Parse(c.CoachMatch(minute,2));
                 Check(coached.coachFirst==2&&coached.frames.Take(minute+1).Zip(packet.frames,(a,b)=>JsonUtility.ToJson(a)==JsonUtility.ToJson(b)).All(x=>x),"coaching never rewrites played minutes");

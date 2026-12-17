@@ -90,7 +90,7 @@ namespace LeagueManager
                 status=actor+"     /     "+c.title+"     /     "+victim;
             }
             if(clock>=Decisive+.11f)
-                status=match.teams[f.securedBy]+(f.IsObjective?" secured "+f.encounter:" won the fight");
+                status=match.teams[f.securedBy]+(f.IsObjective?(f.objectiveStolen?" stole ":" secured ")+f.encounter:" won the fight");
         }
         void Finish()
         {
@@ -237,6 +237,93 @@ namespace LeagueManager
             }
         }
 
+        static readonly string[] MapRoles={"T","J","M","A","S"};
+        static readonly string[] LaneNames={"TOP","MID","BOT"};
+        Texture2D riftMap;
+        bool attemptedMap;
+        void BroadcastMap(Snapshot score,bool battle)
+        {
+            if(Event.current.type!=EventType.Repaint || lineups || logOpen || ended)return;
+            if(!attemptedMap){attemptedMap=true;riftMap=Resources.Load<Texture2D>("LeagueRiftMap");}
+            const float size=158;
+            var frame=new Rect(w-size-13,h-size-142,size,24+size);
+            var map=new Rect(frame.x+5,frame.y+25,size-10,size-10);
+            Fill(frame,new Color(.016f,.035f,.055f,.97f));
+            Fill(new Rect(frame.x,frame.y,frame.width,2),gold);
+            Type(new Rect(frame.x+8,frame.y+3,frame.width-16,20),battle?"FIGHT LOCATION":"TACTICAL MAP",14,silver,TextAnchor.MiddleLeft);
+            Fill(map,new Color(.055f,.165f,.147f));
+            if(riftMap)GUI.DrawTexture(map,riftMap,ScaleMode.StretchToFill);
+            else
+            {
+                var lane=new Color(.37f,.47f,.36f,.42f);
+                Fill(new Rect(map.x+8,map.y+8,map.width-16,2),lane);
+                Fill(new Rect(map.x+8,map.yMax-10,map.width-16,2),lane);
+                Fill(new Rect(map.x+8,map.y+8,2,map.height-16),lane);
+                Fill(new Rect(map.xMax-10,map.y+8,2,map.height-16),lane);
+                for(int i=1;i<12;i++)
+                {
+                    float t=i/12f;
+                    Fill(new Rect(Lerp(map.x+9,map.xMax-9,t),Lerp(map.yMax-9,map.y+9,t),2,2),lane);
+                }
+            }
+            DotOnMap(map,new Vector3(-16,0,-16),ReplayStage.Side(0),16,"");
+            DotOnMap(map,new Vector3(16,0,16),ReplayStage.Side(1),16,"");
+            for(int side=0;side<2;side++)for(int lane=0;lane<3;lane++)for(int j=0;j<3;j++)
+            {
+                if(score.laneTowers[(1-side)*3+lane]>j)continue;
+                Color tower=ReplayStage.Side(side);tower.a=.6f;
+                DotOnMap(map,stage.TowerPosition(side*9+lane*3+j),tower,4,"");
+            }
+            if(battle)
+            {
+                Vector3 point=Frame.encounter=="dragon"?new Vector3(7.433f,0,-7.433f):
+                    Frame.encounter=="baron"?new Vector3(-7.433f,0,7.433f):
+                    Frame.lane==0?new Vector3(-15,0,14):Frame.lane==2?new Vector3(14,0,-15):Vector3.zero;
+                DotOnMap(map,point,gold,20,"!");
+            }
+            else
+            {
+                for(int i=0;i<10;i++)
+                    DotOnMap(map,stage.FieldPosition(i),ReplayStage.Side(i/5),13,MapRoles[i%5]);
+            }
+        }
+        void DotOnMap(Rect bounds,Vector3 position,Color color,float diameter,string glyph)
+        {
+            float x=Lerp(bounds.x,bounds.xMax,InverseLerp(-20,20,position.x));
+            float y=Lerp(bounds.yMax,bounds.y,InverseLerp(-20,20,position.z));
+            var dot=new Rect(x-diameter*.5f,y-diameter*.5f,diameter,diameter);
+            Fill(new Rect(dot.x-1,dot.y-1,dot.width+2,dot.height+2),ink);
+            Fill(dot,color);
+            if(glyph.Length>0)Type(dot,glyph,11,ink);
+        }
+        void Momentum(Snapshot score)
+        {
+            float gap=(score.gold[0]-score.gold[1])/1000f;
+            float mid=w*.5f;
+            var card=new Rect(mid-127,70,254,31);
+            Fill(card,ink);
+            Fill(new Rect(card.x,card.yMax-3,card.width,3),edge);
+            float amount=Clamp01(Abs(gap)/8)*card.width*.5f;
+            if(amount>0)Fill(new Rect(gap>=0?mid-amount:mid,card.yMax-3,amount,3),ReplayStage.Side(gap>=0?0:1));
+            Type(card,Abs(gap)<.05f?"GOLD EVEN":match.teams[gap>=0?0:1]+"  +"+Abs(gap).ToString("0.0")+"k GOLD",16,Abs(gap)<.05f?silver:ReplayStage.Side(gap>=0?0:1));
+        }
+        void EventStinger(bool battle)
+        {
+            if(ended || lineups || !battle)return;
+            bool stolen=Frame.objectiveStolen&&clock>=Decisive+.11f&&clock<Decisive+1.36f;
+            if(clock>1.45f&&!stolen)return;
+            bool objective=Frame.IsObjective;
+            Color flare=objective?Elemental.Hue(Frame.encounter=="dragon"?"fire":"void"):gold;
+            float opacity=stolen?Clamp01((Decisive+1.36f-clock)*3):Clamp01(Min(clock*8,(1.45f-clock)*3));
+            if(stolen)flare=ReplayStage.Side(Frame.securedBy);
+            var stripe=new Rect(0,h*.205f,w,3);
+            Color line=flare;line.a=opacity*.75f;
+            Fill(stripe,line);
+            Fill(new Rect(0,stripe.y+3,w,53),new Color(.013f,.024f,.043f,opacity*.88f));
+            flare.a=opacity;
+            Type(new Rect(0,stripe.y+5,w,48),stolen?match.teams[Frame.securedBy]+" STOLE "+Frame.encounter.ToUpperInvariant():objective?(Frame.encounter=="dragon"?"DRAGON CONTEST":"BARON CONTEST"):"TEAMFIGHT  /  "+(Frame.lane>=0&&Frame.lane<3?LaneNames[Frame.lane]:"RIVER"),29,flare);
+        }
+
         void Score(Snapshot score,bool active)
         {
             float mid=w*.5f;
@@ -331,7 +418,7 @@ namespace LeagueManager
             }
             if(ended)
             {
-                Type(new Rect(center-152,69,304,54),"V I C T O R Y",27,gold);
+                Type(new Rect(center-240,69,480,54),match.teams[match.winner]+"   /   VICTORY",27,ReplayStage.Side(match.winner));
             }
             else if(battle)
             {
@@ -449,6 +536,7 @@ namespace LeagueManager
                 bool battle=!ended && Frame.IsFight;
                 Snapshot score=battle && clock<Decisive?Previous:Frame;
                 Floating(Frame);Score(score,!logOpen);
+                if(!logOpen){BroadcastMap(score,battle);if(!battle&&!ended)Momentum(score);EventStinger(battle);}
                 if(lineups)Lineups(score,battle,!logOpen);
                 if(logOpen)Log(Frame);else Controls(battle);
             }

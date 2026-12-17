@@ -56,12 +56,14 @@ namespace LeagueManager
             }
             int pull=Reputation+(positionOpen?7:projectedStarter?4:-5)+(premium?6:0);
             // The local tier keeps five-role custom starts viable without making stars easy.
+            bool regionalTrial=!transfer&&p.regionalTrialist&&Data.club>=Seed.rows.Length&&
+                p.Overall<=76&&projectedStarter;
             bool local=!transfer&&p.Overall<=69&&positionOpen;
-            q.willing=academy||local||pull>=ambition;
+            q.willing=academy||local||regionalTrial||pull>=ambition;
             if(q.willing)
                 q.reason=!positionOpen&&Club.bench.Count>=5?"Five-player bench full":
                     !q.affordable?"Not enough cash for the fee":
-                    academy?"Eager to join the academy pathway":local?"Wants a first-team opportunity":
+                    academy?"Eager to join the academy pathway":regionalTrial?"Regional trialist: wants a path to the starting five":local?"Wants a first-team opportunity":
                     premium?"Accepts the higher annual wage":projectedStarter?"Interested in competing for the starting role":"Open to joining as a reserve";
             else if(!premium&&pull+6>=ambition)
                 q.reason="Would consider a 25% higher wage";
@@ -154,10 +156,28 @@ namespace LeagueManager
             p.team=q.club;p.years=2;Data.cash+=q.fee;Save();
         }
 
-        void SeedLocalFreeAgents()
+        bool SeedLocalFreeAgents()
         {
-            if(Data.club<Seed.rows.Length)return;
-            for(int i=0;i<5;i++)Data.market.Add(Add(Handle(),i,61,Roll(20,25),-1));
+            if(Data.club<Seed.rows.Length||Data.regionalTrialistsIntroduced)return false;
+            uint careerRng=Data.rng;
+            try
+            {
+                // Add candidates, not ratings changes. Older saves get the same one-time
+                // opportunity without disturbing an active match or the career RNG stream.
+                for(int role=0;role<5;role++)
+                {
+                    int level=72+(Hash(Club.tag+":regional-trial:"+role)%5);
+                    int id=Add(Handle(),role,level,Roll(22,27),-1);
+                    var p=Data.players[id];
+                    int shift=level-p.Overall;
+                    for(int i=0;i<p.ratings.Length;i++)p.ratings[i]+=shift;
+                    p.regionalTrialist=true;
+                    Data.market.Add(id);
+                }
+                Data.regionalTrialistsIntroduced=true;
+                return true;
+            }
+            finally{Data.rng=careerRng;}
         }
 
         void YouthBatch(int count,int startRole)

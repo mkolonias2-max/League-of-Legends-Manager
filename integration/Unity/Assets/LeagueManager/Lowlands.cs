@@ -70,6 +70,8 @@ namespace LeagueManager
             }
         }
 
+        public Vector3 TowerPosition(int slot)=>targets[slot];
+
         public Vector3 Compose(Snapshot frame,Snapshot old,float phase,float t)
         {
             for(int l=0;l<3;l++)

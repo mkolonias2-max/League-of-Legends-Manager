@@ -86,9 +86,14 @@ namespace LeagueManager
                 points[i]=new Vector3(reader.ReadInt16(),reader.ReadInt16(),reader.ReadInt16())*(1f/512);
             var p=new Vector3[n]; var normal=new Vector3[n]; var color=new Color32[n];
             var indices=new int[n]; var skin=b>1?new BoneWeight[n]:null;
+            // Crease-separated surfaces stay crisp; curved pieces share normals
+            // only along matching joint/material seams in their original bake.
+            var weld=new Dictionary<int,Vector3>();
+            var smoothing=new int[n];
             for (int i=0;i<n;i+=3)
             {
-                Vector3 a=points[reader.ReadUInt16()], d=points[reader.ReadUInt16()], c=points[reader.ReadUInt16()];
+                int ai=reader.ReadUInt16(), di=reader.ReadUInt16(), ci=reader.ReadUInt16();
+                Vector3 a=points[ai], d=points[di], c=points[ci];
                 p[i]=a; p[i+1]=d; p[i+2]=c;
                 var shade=new Color32(reader.ReadByte(),reader.ReadByte(),reader.ReadByte(),reader.ReadByte());
                 int joint=reader.ReadByte();
@@ -98,13 +103,27 @@ namespace LeagueManager
                 for (int j=i;j<i+3;j++)
                 {
                     normal[j]=dir; color[j]=shade; indices[j]=j;
+                    if ((shade.a&128)!=0)
+                    {
+                        int point=j==i?ai:j==i+1?di:ci;
+                        int k=1+point+(joint<<16)+((shade.a&127)<<22);
+                        smoothing[j]=k;
+                        weld.TryGetValue(k,out var sum);
+                        weld[k]=sum+dir;
+                    }
                     if (skin!=null) skin[j]=new BoneWeight{boneIndex0=joint, weight0=1f};
                 }
+            }
+            for(int i=0;i<n;i++)
+            {
+                if(smoothing[i]==0)continue;
+                var average=weld[smoothing[i]].normalized;
+                if(Vector3.Dot(average,normal[i])>.72f)normal[i]=average;
             }
             var mesh=data.mesh;
             if (n>65535) mesh.indexFormat=IndexFormat.UInt32;
             mesh.vertices=p; mesh.normals=normal; mesh.colors32=color; mesh.triangles=indices;
-            if (b>1) { mesh.bindposes=poses; mesh.boneWeights=skin; }
+            if (b>1) { mesh.SetUVs(0,new List<Vector3>(p)); mesh.bindposes=poses; mesh.boneWeights=skin; }
             mesh.RecalculateBounds();
             if (b==1) mesh.UploadMeshData(true);
         }

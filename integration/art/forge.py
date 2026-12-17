@@ -58,8 +58,16 @@ def strip(a,b,c):
     for i in range(len(a)):quad(a[i-1],a[i],b[i],b[i-1],c)
 def close(ring,c):
     for i in range(2,len(ring)):tri(ring[0],ring[i-1],ring[i],c)
+def curved(c,n):
+    # Mark curved skin/armour polygons for crease-aware normal welding in Unity.
+    if models[-1][0].startswith('herald') or models[-1][0] in ('dragon','abyss','tower','sanctuary','wisp'):
+        color=rgb(c)
+        return color[:3]+(color[3]|128,),max(n, min(32,n*2))
+    return c,n
+
 def lathe(p,rings,c,n=8,angle=0):
     # y, x radius, depth radius, x shift, z shift
+    c,n=curved(c,n)
     last=None
     for j,row in enumerate(rings):
         y,r,*rest=row
@@ -70,9 +78,11 @@ def lathe(p,rings,c,n=8,angle=0):
         last=rim
     close(rim,c)
 def ell(p,r,c,n=8,k=5):
+    if models[-1][0].startswith('herald') or models[-1][0] in ('dragon','abyss'):k=min(20,k*2)
     x,y,z=r
     lathe(p,[(y*sin(a),x*cos(a),z*cos(a)) for a in ((i/k-.5)*pi for i in range(k+1))],c,n)
 def tube(path,rs,c,n=6,squash=1):
+    c,n=curved(c,n)
     last=None;right=None
     for j,p in enumerate(path):
         axis=unit(sub(path[min(len(path)-1,j+1)],path[max(0,j-1)]))
@@ -155,21 +165,50 @@ def knight(role,alt):
     gem((0,1.39,.255),(.062,.102,.049),soul())
     lathe((0,1.48,0),[(0,.195,.181),(.11,.246,.191),(.152,.192,.148)],cloth,9)
     lathe((0,1.57,0),[(0,.245,.201),(.028,.231,.187)],trim,9)
+    # Layered embossed cuirass, paired buckles, and a distinct chased crest for each order.
+    for side in (-1,1):
+        for j in range(5):
+            xx=side*(.064+j*.032)
+            if abs(xx)>.90*w:continue
+            y=1.214+.021*j
+            tube([(xx,y,.211),(xx,y+.059,.218),(xx*1.14,y+.113,.203)],
+                 [.008,.011,.007],brass,5)
+        for j in range(3):
+            xx=side*(.069+.052*j)
+            ell((xx,1.103,.174-.011*j),(.012,.012,.014),trim,8,4)
+        clasp=(side*w*.67,1.511,.152)
+        gem(clasp,(.034,.046,.023),trim,9)
+        gem(add(clasp,(0,0,.020)),(.017,.024,.012),light(),8)
+    for j in range(5):
+        a=(j/5)*tau+role*.21+alt*.37
+        jewel=(.118*cos(a),1.39+.159*sin(a),.228)
+        p0=(.086*cos(a),1.39+.122*sin(a),.253)
+        rod(p0,jewel,.009,steel,5)
+        ell(jewel,(.012,.013,.012),soul(),6,3)
     # Swept cloak with a two-colour hem, pleats and a raised collar.
     bone('cape','chest',(0,1.49,-.13))
-    steps=10;rows=[]
+    steps=24;rows=[]
     for j,(y,depth,r) in enumerate([(1.56,.135,.19),(1.26,.23,.29),(.83,.372,.335),(.33 if mage else .58,.53,.42),(.28 if mage else .53,.55,.42)]):
         row=[]
         for i in range(steps+1):
             t=(i/steps)*2-1
-            row.append((r*t,y+(.107*t*t+.06*(i%2) if j>=3 else 0),-depth+.115*t*t-.027*(i%2)))
+            row.append((r*t,y+(.107*t*t+.036*cos(tau*2.7*t) if j>=3 else 0),-depth+.115*t*t-.021*cos(tau*2.7*t)))
         if rows:
             for i in range(steps):
-                quad(rows[-1][i],rows[-1][i+1],row[i+1],row[i],trim if j==4 or i in (0,9) else (cloth if i in (4,5) else dye(.59)))
+                quad(rows[-1][i],rows[-1][i+1],row[i+1],row[i],trim if j==4 or i in (0,steps-1) else (cloth if i in (11,12) else dye(.59)))
         rows.append(row)
     for s in [-1,1]:
         blade((s*.105,1.48,-.223),(s*.058,.755,-.455),(1,.1,0),.055,trim)
     bone('head','chest',(0,1.57,0))
+    # Recessed segmented visor, brass hinge caps and collar tubing.
+    for side in (-1,1):
+        for i in range(4):
+            x=side*(.065+.022*i);z=.189-.013*i
+            rod((x,1.646+i*.014,z),(x,1.681+i*.014,z-.013),.006,jet,6)
+            ell((x,1.682+i*.014,z-.013),(.008,.010,.008),trim,5,3)
+        tube([(side*.101,1.562,.04),(side*.172,1.654,.072),(side*.189,1.775,.049)],
+             [.019,.016,.018],steel,9)
+        ell((side*.179,1.753,.095),(.028,.033,.026),brass,10,5)
     # A recessed luminous visor between beveled cheek plates.
     ell((0,1.762,.012),(.185,.222,.189),jet,10,7)
     lathe((0,1.755,0),[(.022,.19,.207),(.098,.191,.19),(.204,.116,.102),(.25,0,0)],trim if heavy else midnight,10)
@@ -270,6 +309,16 @@ def dragon():
         blade((0,y+.275,z-.068),(0,y-.212,z+.061),(1,0,0),.49-i*.027,copper if i%2 else brass,.121)
         for s in (-1,1):
             blade((s*.41,y+.221,z-.23),(s*.039,y-.105,z+.063),(0,1,0),.115,copper,.086)
+    # Raised overlapping scales along the dorsal ridge and outer flanks.
+    for side in (-1,1):
+        for row in range(5):
+            for col in range(8):
+                t=(col+.20*(row%2))/8
+                z=-1.24+1.79*t
+                x=side*(.246+.092*row)*(.59+.41*sin(pi*t*.8))
+                y=1.30+.68*sin(t*pi*.74)-row*.096
+                a=(x,y,z+.124);b=(x+side*.046,y-.084,z-.126)
+                blade(a,b,(1,.12,0),.065+.008*sin(col),copper if row==1 and col%3==0 else scale,.034)
     for j in range(9):
         x=j/8
         spike((0,1.43+.64*sin(x*pi*.79),-1.11+1.57*x),(0,1.87+.975*sin(x*pi*.816),-1.565+1.57*x),.122+x*.061,brass)
@@ -322,6 +371,14 @@ def dragon():
         for j,tip in enumerate(fingers):
             mid=add(mix(wrist,tip,.53),(s*.241,.186,.06))
             tube([wrist,mid,tip],[.118 if j==0 else .069,.078 if j==0 else .044,.017],copper if j==0 else brass,6)
+            if j<4:
+                nextTip=fingers[j+1]
+                for k in range(1,4):
+                    f=k*.205
+                    anchor=add(mix(wrist,mid,f*1.67),(0,.047,-.012))
+                    point=add(mix(wrist,mix(tip,nextTip,.53),f+.20),(s*.14,.143,.05))
+                    end=add(mix(wrist,nextTip,f+.06),(s*.13,.141,.04))
+                    tube([anchor,point,end],[.015,.014,.006],rgb(0x9b4838),7)
             spike(tip,add(tip,(s*.244,.14 if not j else -.211,-.157)),.047,gold)
         for j,(a,b) in enumerate(zip(fingers,fingers[1:])):
             prev=None

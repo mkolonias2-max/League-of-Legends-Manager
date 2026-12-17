@@ -14,6 +14,7 @@ namespace LeagueManager
     {
         public int id,role,age,team,potential,projection,trainer,years,salary,focus=-1;
         public string name,champion;
+        public bool regionalTrialist;
         public int[] ratings=new int[14];
         public int games,kills,deaths,assists,cs,wards,damage,gold;
         public int seasonGames,seasonKills,seasonDeaths,seasonAssists,seasonCs,seasonWards,seasonDamage,seasonAdcLaneDeaths,seasonLaneSamples,seasonLaneResponsibility;
@@ -39,7 +40,7 @@ namespace LeagueManager
         public int version=1,year=2026,week,club,cash=620000,plan,serial,scouted;
         public int financeIncome,financeCosts,boardAdvanceYear,boardDebt;
         public uint rng=927381;
-        public bool rerolled;
+        public bool rerolled,regionalTrialistsIntroduced;
         public int practice,youthArrivalWeek=-1,seenYouthBatch,cohesion,teamActivity,teamActivityStamp;
         public List<int> latestYouth=new List<int>();
         public string stage="Regional",pending;
@@ -124,7 +125,7 @@ namespace LeagueManager
             }catch(Exception e){Debug.LogWarning(e.Message);}
             return null;
         }
-        public bool Load(int slot){var d=Read(slot);if(d==null)return false;Data=d;Slot=slot;return true;}
+        public bool Load(int slot){var d=Read(slot);if(d==null)return false;Data=d;Slot=slot;if(SeedLocalFreeAgents())Save();return true;}
         public void Save()
         {
             if(Data==null||Slot<1||Slot>5)return;
@@ -146,7 +147,7 @@ namespace LeagueManager
             if(slot<1||slot>5||Exists(slot)||!File.Exists(path))return false;
             var incoming=JsonUtility.FromJson<NativeSave>(File.ReadAllText(path));
             if(incoming==null||incoming.version!=1||incoming.teams==null||incoming.teams.Count<60||incoming.club<0||incoming.club>=incoming.teams.Count||incoming.players.Count<300)return false;
-            Data=incoming;Slot=slot;Save();return true;
+            Data=incoming;Slot=slot;SeedLocalFreeAgents();Save();return true;
         }
         public void Fresh(int slot,int index,string customName=null,string customTag=null,string region=null)
         {
@@ -307,7 +308,7 @@ namespace LeagueManager
             var picks=new[]{old.frames[0].players.Take(5).Select(x=>x.champion).ToArray(),
                 old.frames[0].players.Skip(5).Select(x=>x.champion).ToArray()};
             var packet=NativeSimulation.Play(this,Data.club,Opponent,ActivePlan,EnemyPlan,picks,
-                Hash(Data.year+"/"+Data.week+"/"+Data.club+"/"+Opponent),first?call:old.coachFirst,first?0:call);
+                Hash(Data.year+"/"+Data.week+"/"+Data.club+"/"+Opponent),first?call:old.coachFirst,first?0:call,old.objectiveSteals);
             // Old already-started fixtures retain their original outcome following an upgrade.
             if(old.coachingVersion!=1)throw new InvalidOperationException("Finish this older fixture first");
             Data.pending=JsonUtility.ToJson(packet);Save();return Data.pending;

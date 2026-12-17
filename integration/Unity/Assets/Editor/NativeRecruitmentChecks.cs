@@ -32,12 +32,31 @@ namespace LeagueManager
                 Check(!career.RecruitmentOffer(candidate).willing&& !career.RecruitmentOffer(candidate,true).willing,"a star rejects an unknown club even with premium");
                 Refuses(()=>career.Sign(candidate),"star joining an unknown club");
                 Check(cash==career.Data.cash&&star.team==-1,"refusal leaves cash and roster unchanged");
-                for(int role=0;role<5;role++)
-                {
-                    int local=career.Data.market.First(i=>career.Data.players[i].role==role&&career.RecruitmentOffer(i).willing);
-                    career.Sign(local);
-                }
-                Check(career.Ready,"an unknown club can field a full low-budget roster");
+                var trialists=career.Data.market.Select(i=>career.Data.players[i]).Where(p=>p.regionalTrialist).ToArray();
+                Check(trialists.Length==5&&trialists.Select(p=>p.role).Distinct().Count()==5&&
+                    trialists.All(p=>p.Overall>=72&&p.Overall<=76&&career.RecruitmentOffer(p.id).willing),
+                    "five affordable starter-grade candidates with ordinary interest");
+                foreach(var trialist in trialists)career.Sign(trialist.id);
+                Check(career.Ready&&career.Data.cash>150000,"full starting five without draining the opening budget");
+                // Recreate an older serialized club that already signed and trained one of
+                // the weaker starters. Migration must not replace or retune that player.
+                var oldStarter=trialists[0];
+                oldStarter.regionalTrialist=false;
+                oldStarter.ratings=Enumerable.Repeat(62,14).ToArray();
+                int priorFunding=career.Data.cash;uint priorRng=career.Data.rng;
+                career.Data.regionalTrialistsIntroduced=false;career.Save();
+                Check(career.Load(1),"load pre-balance save");
+                var upgrades=career.Data.market.Where(i=>career.Data.players[i].regionalTrialist).ToArray();
+                int upgrade=upgrades.Single(i=>career.Data.players[i].role==oldStarter.role);
+                Check(upgrades.Length==5&&career.Club.roster[oldStarter.role]==oldStarter.id&&
+                    career.Data.players[oldStarter.id].Overall==62&&career.Data.cash==priorFunding&&career.Data.rng==priorRng,
+                    "migration adds options without rewriting players, funds or rng");
+                Check(career.Load(1)&&career.Data.market.Count(i=>career.Data.players[i].regionalTrialist)==5,
+                    "reloading does not duplicate trialists");
+                Check(career.RecruitmentOffer(upgrade).willing,"trialist is interested in an existing weak lineup");
+                career.Sign(upgrade);career.Promote(upgrade);
+                Check(career.Club.roster[oldStarter.role]==upgrade&&career.Club.bench.Contains(oldStarter.id),
+                    "existing club can sign and promote a genuine upgrade");
                 var originalYouth=career.Data.youth.ToArray();
                 Check(originalYouth.Length==3&&career.NextYouthWeek==4&&career.CanRerollYouth,"opening youth batch and next arrival");
                 career.Advance();career.Advance();career.Advance();

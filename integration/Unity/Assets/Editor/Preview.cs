@@ -35,6 +35,9 @@ namespace LeagueManager
                 if(!shader || ShaderUtil.ShaderHasError(shader))
                     throw new Exception("Match shader unavailable or invalid: "+name);
             }
+            var terrainMap=Resources.Load<Texture2D>("LeagueRiftMap");
+            if(!terrainMap || terrainMap.width<512 || terrainMap.width!=terrainMap.height)
+                throw new Exception("Match broadcast map failed to import.");
             var owner=new GameObject("Temporary match verification");
             var stage=owner.AddComponent<ReplayStage>();
             try
