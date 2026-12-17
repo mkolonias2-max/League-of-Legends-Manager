@@ -74,7 +74,7 @@ namespace LeagueManager
             PlayerSettings.bundleVersion="1.0.0";
             PlayerSettings.Android.bundleVersionCode=100;
             // Separate identity protects existing Godot/hybrid saves.
-            PlayerSettings.SetApplicationIdentifier(NamedBuildTarget.Android,"com.mkolonias.leaguemanager.native");
+            PlayerSettings.SetApplicationIdentifier(NamedBuildTarget.Android,"com.mkolonias.leaguemanager.unityedition");
             PlayerSettings.SetScriptingBackend(NamedBuildTarget.Android,ScriptingImplementation.IL2CPP);
             PlayerSettings.Android.targetArchitectures=AndroidArchitecture.ARM64;
             PlayerSettings.Android.applicationEntry=AndroidApplicationEntry.Activity;
