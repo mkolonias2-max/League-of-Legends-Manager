@@ -74,7 +74,7 @@ namespace LeagueManager
             "+8 cohesion · steadier execution under pressure this week",
             "+12 cohesion · better grouped fights this week"
         };
-        internal static readonly int[] CoachingMinutes={8,19};
+        public static readonly IReadOnlyList<int> CoachingMinutes=Array.AsReadOnly(new[]{8,19});
         public static readonly string[] CoachingCalls={"Stay the course","Force fights","Set up objectives","Pressure side lanes"};
         public static readonly string[] CoachingDetails={"Retain your pre-match plan","Stronger 5v5; weaker side lanes","Stronger river contests; weaker lane pressure","Stronger top and bot pressure; weaker 5v5"};
         static readonly string[][] StaffKeys={
