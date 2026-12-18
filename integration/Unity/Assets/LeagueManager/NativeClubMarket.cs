@@ -89,6 +89,7 @@ namespace LeagueManager
 
         int ClubPull(int i)
         {
+            if(i==Data.club)return Reputation;
             var c=Data.teams[i];
             int baseline=i<Seed.rows.Length?Seed.rows[i].@base:58;
             return Math.Max(45,Math.Min(99,baseline+(c.wins-c.losses)*17/(c.wins+c.losses+6)));

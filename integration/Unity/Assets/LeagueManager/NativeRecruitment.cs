@@ -21,9 +21,9 @@ namespace LeagueManager
                 bool founded=Data.club>=Seed.rows.Length;
                 int seed=founded?53:Seed.rows[Data.club].@base;
                 int games=Club.wins+Club.losses;
-                float season=(Club.wins-Club.losses)*21f/(games+6);
+                float season=(Club.wins-Club.losses)*(ProvenClubReputation>0?15f:21f)/(games+6);
                 int worlds=Data.champions.Skip(Math.Max(0,Data.champions.Count-5)).Count(x=>x.team==Data.club);
-                return Mathf.Clamp(Mathf.RoundToInt(seed+season+Math.Min(9,worlds*3)),45,99);
+                return Mathf.Clamp(Mathf.RoundToInt(seed+season+ProvenClubReputation+Math.Min(9,worlds*3)),45,99);
             }
         }
 

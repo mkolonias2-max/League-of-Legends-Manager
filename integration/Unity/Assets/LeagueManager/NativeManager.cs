@@ -361,6 +361,17 @@ namespace LeagueManager
                 if(forecast<0)Label(budget,career.CashRunwayWeeks==0?"Under one week of cash":career.CashRunwayWeeks+" weeks of cash at this rate",-1,21,red,1);
                 if(career.WeeklyExpansionSupport>0)Label(budget,"Includes $"+career.WeeklyExpansionSupport.ToString("N0")+" starter support",-1,21,muted,1);
             }
+            if(career.ProvenClubReputation>0)
+            {
+                var earned=Line(content,49,new Color(.048f,.080f,.122f));
+                Label(earned,"Club track record: +"+career.ProvenClubReputation+" reputation",-1,21,cyan,1);
+                Label(earned,"Earned sponsorship: $"+career.WeeklyEarnedSponsorship.ToString("N0")+"/week",-1,21,text,1);
+            }
+            if(d.historicalSponsorSettlement>0)
+            {
+                var recovery=Line(content,47);
+                Label(recovery,"Past-season sponsor settlement: +$"+d.historicalSponsorSettlement.ToString("N0")+" (one time)",-1,21,gold,1);
+            }
             if(d.boardDebt>0||d.expansionTransitionGrant>0)
             {
                 var debt=Line(content,47);

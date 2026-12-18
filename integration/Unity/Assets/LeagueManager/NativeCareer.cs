@@ -42,6 +42,7 @@ namespace LeagueManager
         public int financeIncome,financeCosts,boardAdvanceYear,boardDebt;
         public int academyIntakeYear,academyIntakeUsed;
         public int financeRulesVersion,expansionTransitionGrant,financeDebtPayment,financeMatchIncome;
+        public int historicalSponsorSettlement;
         public uint rng=927381;
         public bool rerolled,regionalTrialistsIntroduced;
         public int practice,youthArrivalWeek=-1,seenYouthBatch,cohesion,teamActivity,teamActivityStamp;
@@ -125,17 +126,40 @@ namespace LeagueManager
         string PathFor(int slot)=>Path.Combine(dir,"career-"+slot+".json");
         public string ExportPath=>Path.Combine(dir,"export-"+Slot+".json");
         public bool Exists(int slot)=>File.Exists(PathFor(slot))||File.Exists(PathFor(slot)+".bak");
-        public NativeSave Read(int slot)
+        public NativeSave Read(int slot)=>Read(slot,out _);
+        NativeSave Read(int slot,out string original)
         {
+            original=null;
             foreach(var path in new[]{PathFor(slot),PathFor(slot)+".bak"})try
             {
                 if(!File.Exists(path))continue;
-                var d=JsonUtility.FromJson<NativeSave>(File.ReadAllText(path));
-                if(d!=null&&d.version==1&&d.club>=0&&d.club<d.teams.Count&&d.players.Count>0&&d.teams.Count>=60)return d;
+                string json=File.ReadAllText(path);
+                var d=JsonUtility.FromJson<NativeSave>(json);
+                if(d!=null&&d.version==1&&d.club>=0&&d.club<d.teams.Count&&d.players.Count>0&&d.teams.Count>=60)
+                {
+                    original=json;return d;
+                }
             }catch(Exception e){Debug.LogWarning(e.Message);}
             return null;
         }
-        public bool Load(int slot){var d=Read(slot);if(d==null)return false;Data=d;Slot=slot;bool changed=SeedLocalFreeAgents();if(MigrateFinances()||changed)Save();return true;}
+        public bool Load(int slot)
+        {
+            var d=Read(slot,out string original);if(d==null)return false;
+            if(d.financeRulesVersion<2)
+            {
+                string backup=PathFor(slot)+".before-finance-v2";
+                if(!File.Exists(backup))
+                {
+                    string temporary=backup+".tmp";
+                    File.WriteAllText(temporary,original);
+                    File.Move(temporary,backup);
+                }
+            }
+            Data=d;Slot=slot;
+            bool changed=SeedLocalFreeAgents();
+            if(MigrateFinances()||changed)Save();
+            return true;
+        }
         public void Save()
         {
             if(Data==null||Slot<1||Slot>5)return;
@@ -151,7 +175,7 @@ namespace LeagueManager
         }
         public void Copy(int slot){if(slot<1||slot>5||Exists(slot))throw new InvalidOperationException("Choose an empty slot");Slot=slot;Save();}
         public void Export(){Save();File.Copy(PathFor(Slot),ExportPath,true);}
-        public void Erase(int slot){foreach(string p in new[]{PathFor(slot),PathFor(slot)+".bak",PathFor(slot)+".tmp"})if(File.Exists(p))File.Delete(p);if(Slot==slot){Data=null;Slot=0;}}
+        public void Erase(int slot){foreach(string p in new[]{PathFor(slot),PathFor(slot)+".bak",PathFor(slot)+".tmp",PathFor(slot)+".before-finance-v2",PathFor(slot)+".before-finance-v2.tmp"})if(File.Exists(p))File.Delete(p);if(Slot==slot){Data=null;Slot=0;}}
         public bool ImportNative(string path,int slot)
         {
             if(slot<1||slot>5||Exists(slot)||!File.Exists(path))return false;
@@ -165,7 +189,7 @@ namespace LeagueManager
             bool custom=index==Seed.rows.Length;
             if(index<0||index>Seed.rows.Length)throw new ArgumentException("Club");
             if(custom&&(string.IsNullOrWhiteSpace(customName)||customName.Length>28||string.IsNullOrEmpty(customTag)||customTag.Length<2||customTag.Length>4||!customTag.All(c=>c>='A'&&c<='Z'||c>='0'&&c<='9')||!Regions.Contains(region)||Seed.rows.Any(c=>c.tag==customTag||string.Equals(c.name,customName,StringComparison.OrdinalIgnoreCase))))throw new ArgumentException("Choose a unique club name, 2–4 character tag and region");
-            Slot=slot;Data=new NativeSave{club=index,financeRulesVersion=1,cash=custom?420000:560000+Math.Max(0,Seed.rows[index].@base-70)*23000,rng=(uint)Hash(Guid.NewGuid().ToString())};
+            Slot=slot;Data=new NativeSave{club=index,financeRulesVersion=2,cash=custom?420000:560000+Math.Max(0,Seed.rows[index].@base-70)*23000,rng=(uint)Hash(Guid.NewGuid().ToString())};
             Data.clubEventSeed=(int)Data.rng|1;
             foreach(var row in Seed.rows)
             {
@@ -253,17 +277,52 @@ namespace LeagueManager
         public bool IsExpansionClub=>Data.club>=Seed.rows.Length;
         public int WeeklyLeagueShare=>34500+(IsExpansionClub?11000:Math.Max(0,Seed.rows[Data.club].@base-70)*210);
         public int WeeklyExpansionSupport=>!IsExpansionClub?0:Data.year==2026?5000:Data.year==2027?2500:0;
-        public int WeeklyBaseIncome=>WeeklyLeagueShare+WeeklyExpansionSupport+Benefit(4)/2;
+        public int WeeklyBaseIncome=>WeeklyLeagueShare+WeeklyExpansionSupport+WeeklyEarnedSponsorship+Benefit(4)/2;
         int MatchIncome(bool won)=> (won?13000:4000)+Mathf.RoundToInt(Benefit(7)*.38f*(won?1.25f:1)*(1+.05f*StaffLevel(6)));
         public int ProjectedWeeklyNet=>WeeklyBaseIncome+(Opponent>=0?MatchIncome(false):0)-WeeklyCosts;
         public int CashRunwayWeeks=>ProjectedWeeklyNet<0?Math.Max(0,Data.cash)/-ProjectedWeeklyNet:int.MaxValue;
-        // A one-time catch-up for old expansion saves that already burned their
-        // operating cushion. No new debt, contract edits, or repeat on reload.
+        // A historical record is derived from existing saves, not a feature flag
+        // players have to play another season to earn. Cache between fixtures.
+        List<NativeHistory> archivedMatches;
+        int archivedCount=-1,archivedYear,archivedClub;
+        (int wins,int losses)[] archivedRecords;
+        (int wins,int losses)[] RecentCompletedRecords()
+        {
+            if(archivedMatches!=Data.history||archivedCount!=Data.history.Count||
+                archivedYear!=Data.year||archivedClub!=Data.club)
+            {
+                archivedMatches=Data.history;archivedCount=Data.history.Count;
+                archivedYear=Data.year;archivedClub=Data.club;
+                archivedRecords=Data.history.Where(m=>m.year>=Data.year-4&&m.year<Data.year&&
+                    m.stage=="Regional"&&(m.a==Data.club||m.b==Data.club))
+                    .GroupBy(m=>m.year).OrderByDescending(g=>g.Key).Select(g=>
+                    {
+                        int wins=g.Count(m=>m.winner==Data.club);
+                        return (wins:wins,losses:g.Count()-wins);
+                    }).Where(r=>r.wins+r.losses>=8).ToArray();
+            }
+            return archivedRecords;
+        }
+        public int ProvenClubReputation
+        {
+            get
+            {
+                var history=RecentCompletedRecords();
+                return history.Length*2+history.Take(3).Sum(r=>r.wins>r.losses?4+(r.wins-r.losses>=5?1:0):0);
+            }
+        }
+        public int WeeklyEarnedSponsorship
+        {
+            get
+            {
+                var history=RecentCompletedRecords().Take(3).ToArray();
+                return history.Length*1900+history.Count(r=>r.wins>r.losses)*5200;
+            }
+        }
         bool MigrateFinances()
         {
-            if(Data.financeRulesVersion>=1)return false;
-            Data.financeRulesVersion=1;
-            if(IsExpansionClub&&Data.year<=2027&&Data.cash<2*WeeklyCosts)
+            if(Data.financeRulesVersion>=2)return false;
+            if(Data.financeRulesVersion<1&&IsExpansionClub&&Data.year<=2027&&Data.cash<2*WeeklyCosts)
             {
                 int missed=Data.history.Count(x=>x.a==Data.club||x.b==Data.club);
                 if(missed>0)
@@ -273,6 +332,17 @@ namespace LeagueManager
                     Data.cash+=Data.expansionTransitionGrant;
                 }
             }
+            // Settle a bounded portion of sponsorship that established careers
+            // could not receive under the previous rules. Only cash-strapped clubs
+            // with a proven winning record and sustainable payroll qualify.
+            var winning=RecentCompletedRecords().Take(3).Where(r=>r.wins>r.losses).Take(2).ToArray();
+            if(winning.Length>0&&WeeklyCosts<=WeeklyBaseIncome+7000)
+            {
+                int accrued=Math.Min(230000,winning.Sum(r=>r.wins*10000+(r.wins+r.losses)*2000));
+                Data.historicalSponsorSettlement=(int)Math.Min(accrued,Math.Max(0L,4L*WeeklyCosts-Data.cash));
+                Data.cash+=Data.historicalSponsorSettlement;
+            }
+            Data.financeRulesVersion=2;
             return true;
         }
         public int SigningFee(NativePlayer p)=>Discount(p.salary/5);
@@ -383,7 +453,7 @@ namespace LeagueManager
             Data.pending=null;Data.draft.Clear();Train();ProgressClubConditions();
             Data.financeIncome=WeeklyBaseIncome+Data.financeMatchIncome;
             int costs=WeeklyCosts,surplus=Data.financeIncome-costs;
-            int payback=Math.Min(Data.boardDebt,Math.Min(7000,Math.Max(0,Math.Min(surplus,Data.cash+surplus-2*costs))));
+            int payback=Math.Min(Data.boardDebt,Math.Min(7000,Math.Max(0,Math.Min(surplus/4,Data.cash+surplus-2*costs))));
             Data.financeDebtPayment=payback;
             Data.boardDebt-=payback;Data.financeCosts=costs+payback;
             Data.cash+=Data.financeIncome-Data.financeCosts;
